@@ -1,0 +1,13 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Material" path="res://assets/materials/outline.tres" id="1_7yc1s"]
+[ext_resource type="Shader" path="res://shaders/surface.gdshader" id="1_gjjv6"]
+[ext_resource type="Texture2D" path="res://assets/palette.res" id="2_7yc1s"]
+
+[resource]
+render_priority = 0
+next_pass = ExtResource("1_7yc1s")
+shader = ExtResource("1_gjjv6")
+shader_parameter/pal = ExtResource("2_7yc1s")
+shader_parameter/ramp = Vector2(-0.02, 0.14)
+shader_parameter/up_normal = 0.0

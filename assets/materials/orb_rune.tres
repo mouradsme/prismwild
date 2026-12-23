@@ -1,0 +1,13 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://shaders/fx.gdshader" id="1_x76wl"]
+[ext_resource type="Texture2D" path="res://assets/palette.res" id="2_235ab"]
+
+[resource]
+render_priority = 0
+shader = ExtResource("1_x76wl")
+shader_parameter/pal = ExtResource("2_235ab")
+shader_parameter/first = 216
+shader_parameter/fade = 1.0
+shader_parameter/bands = 8.0
+shader_parameter/strength = 1.0

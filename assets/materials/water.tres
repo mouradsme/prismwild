@@ -1,0 +1,12 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://shaders/water.gdshader" id="1_wg45u"]
+[ext_resource type="Texture2D" path="res://assets/noise.res" id="2_egal5"]
+[ext_resource type="Texture2D" path="res://assets/palette.res" id="3_nwqrw"]
+
+[resource]
+render_priority = 0
+shader = ExtResource("1_wg45u")
+shader_parameter/pal = ExtResource("3_nwqrw")
+shader_parameter/noise = ExtResource("2_egal5")
+shader_parameter/first = 160
