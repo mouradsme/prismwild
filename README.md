@@ -1,10 +1,62 @@
-# Prismwild (working title)
+<p align="center">
+  <img src="docs/images/banner.png" alt="Prismwild: three heroes on a grassy island at dusk" width="100%">
+</p>
 
-Lightweight open-world fantasy adventure RPG for phones and PC. Godot 4.7, Compatibility renderer, GDScript.
-This is the foundation build: systems, art and one island. There is no story yet; names are placeholders.
+<p align="center"><b>Climb it. Glide off it. Set it on fire.</b></p>
+
+<p align="center">
+  <img alt="Godot: 4.7" src="https://img.shields.io/badge/Godot-4.7-478cbf?style=for-the-badge&logo=godotengine&logoColor=white">
+  <img alt="Runs on: Windows and Android" src="https://img.shields.io/badge/Runs on-Windows%20and%20Android-2ea44f?style=for-the-badge">
+  <img alt="Look: Anime cel shading" src="https://img.shields.io/badge/Look-Anime%20cel%20shading-b48cf2?style=for-the-badge">
+</p>
+
+Prismwild (working title) is a lightweight open-world fantasy adventure RPG for phones and PC. This is the foundation build: systems, art and one island. There is no story yet, and names are placeholders.
+
+<p align="center"><img src="docs/images/combat.webp" alt="Switching between heroes in a fight" width="800"></p>
+
+## Highlights
+- 🧗 **Go anywhere**: climb any steep surface, glide, sprint, dash and swim on one stamina pool
+- 🔥 **Three elements that react**: Ember, Tide and Storm combine into Steamburst, Overblast and Chainshock
+- ⚔️ **A party of three**, switched in the middle of a fight
+- 🎨 **Your own hero**: build, hairstyle, and the colours of skin, hair, eyes and outfit
+- 🌅 **Living colours**: water, lava, crystals and the time of day all come from one cycling palette
+- 🪶 **Made for modest phones**: low-poly art and the Compatibility renderer
+
+## The island
+<table>
+  <tr>
+    <td width="50%"><img src="docs/images/volcano.jpg" alt="The volcano"><br><sub>The volcano</sub></td>
+    <td width="50%"><img src="docs/images/forest.jpg" alt="The violet forest"><br><sub>The violet forest</sub></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/images/ruins.jpg" alt="The ruins"><br><sub>The ruins</sub></td>
+    <td width="50%"><img src="docs/images/night.jpg" alt="Crystals at night"><br><sub>Crystals at night</sub></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/images/glide.jpg" alt="Gliding over the island"><br><sub>Gliding over the island</sub></td>
+    <td width="50%"><img src="docs/images/elite.jpg" alt="An Elder Husk guards the plateau"><br><sub>An Elder Husk guards the plateau</sub></td>
+  </tr>
+</table>
+
+## Create your hero
+![The hero creation screen](docs/images/create2.jpg)
+
+A new journey starts by creating your own hero: name, build, hairstyle and the colours of skin, hair, eyes and outfit.
+Your hero leads the party (sword, Ember); Nerin and Vesk are companions.
+
+## Elements
+![A burst of water and light hits an enemy camp](docs/images/fight3.jpg)
+
+Skills leave Ember, Tide or Storm on an enemy. A second element reacts with it.
+
+| Mix | Reaction | Effect |
+|---|---|---|
+| 🔥 Ember + 💧 Tide | **Steamburst** | One much harder hit |
+| 🔥 Ember + ⚡ Storm | **Overblast** | Area damage and knockback |
+| 💧 Tide + ⚡ Storm | **Chainshock** | Jumps between enemies and stuns |
 
 ## Play
-Open the folder in Godot and press F5, or use `build/windows/Prismwild.exe` or `build/android/prismwild.apk`.
+Open the project in Godot 4.7 and press F5.
 
 | | PC | Gamepad | Touch |
 |---|---|---|---|
@@ -17,15 +69,9 @@ Open the folder in Godot and press F5, or use `build/windows/Prismwild.exe` or `
 | Use | F | LB | Prompt |
 | Map, pause | M, Esc | Back, Start | Minimap, pause |
 
-A new journey starts by creating your own hero: name, build, hairstyle and the colours of skin, hair, eyes and outfit.
-Your hero leads the party (sword, Ember); Nerin and Vesk are companions.
-
 Walk into any steep surface to climb. Climbing, gliding, sprinting, dashing and swimming share one stamina pool.
 
-## Elements
-Skills leave Ember, Tide or Storm on an enemy; a second element reacts with it.
-Ember + Tide is **Steamburst** (one much harder hit), Ember + Storm is **Overblast** (area damage and knockback),
-Tide + Storm is **Chainshock** (jumps between enemies and stuns).
+# For developers
 
 ## Anime look
 Every palette colour has its own shadow tone (third row of the palette texture), shifted toward violet and not just darkened.
@@ -43,3 +89,6 @@ Baking overwrites `assets/world/world.scn`, so hand edits to the island belong i
 
 ## Test
 `sh tests/run.sh` drives the real scene without a window. See `docs/DESIGN.md` for structure and budgets.
+
+## README banner
+`Godot --path . res://tools/banner.tscn` renders the picture at the top of this page. `x=`, `z=`, `yaw=` and `hour=` after `--` choose the place and the time of day.
