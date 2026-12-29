@@ -22,6 +22,7 @@ func go(p: Vector2, yaw: float, pitch := -.2, dy := .1) -> void:
 	if not w.playing: w.set("autopilot", true); w.start(true); w.hud._show("play")
 	w.player.teleport(w.ground(p, dy)); w.player.yaw = yaw + PI; w.cam_yaw = yaw; w.cam_pitch = pitch; w._pivot = w.player.global_position + Vector3(0, 1.4, 0)
 func m_title() -> void: await wait(1.0); await snap("title")
+func m_create() -> void: w.hud._show("create"); await wait(.8); await snap("create"); w.hud._set_part("hair", 4); w.hud._set_part("hair_col", 5); w.hud._set_part("outfit", 3); w.hud._set_part("eyes", 3); await wait(.4); await snap("create2"); w.hud.back(); await wait(.2)
 func m_spawn() -> void: go(Vector2(0, 66), 0); await wait(1.5); await snap("spawn")
 func m_lake() -> void: go(Vector2(8, 20), 0, -.05); await wait(1.0); await snap("lake")
 func m_volcano() -> void: go(Vector2(-44, 30), .9, -.02); await wait(1.0); await snap("volcano")

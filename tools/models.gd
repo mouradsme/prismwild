@@ -1,202 +1,340 @@
 class_name Models
 ## Original hero, enemy and prop models built with MeshKit.
 
-static func _hero_base(k: MeshKit, s: Dictionary) -> void:
+# ---------------------------------------------------------------- heroes
+# About 6.5 heads tall. Head centre and radius are the units for hair.
+
+const HC := Vector3(0, 1.515, 0)
+const HR := 0.115
+## Head cross-sections: height, half-width, half-depth, forward offset
+const HEAD_ROWS := [[1.384, .012, .012, .03], [1.398, .042, .048, .026], [1.43, .082, .09, .014], [1.47, .104, .112, .006],
+	[1.52, .115, .12, 0.0], [1.575, .111, .117, 0.0], [1.618, .08, .085, 0.0], [1.642, .02, .02, 0.0]]
+
+static func P(x: float, y: float, z: float) -> Vector3:
+	return HC + Vector3(x, y, z) * HR
+
+static func face_z(x: float, y: float) -> float:
+	for i in HEAD_ROWS.size() - 1:
+		var a: Array = HEAD_ROWS[i]; var b: Array = HEAD_ROWS[i + 1]
+		if y <= b[0] or i == HEAD_ROWS.size() - 2:
+			var t := clampf((y - a[0]) / (b[0] - a[0]), 0, 1)
+			var rx := lerpf(a[1], b[1], t)
+			return lerpf(a[3], b[3], t) + lerpf(a[2], b[2], t) * sqrt(maxf(0.0, 1.0 - (x / rx) * (x / rx)))
+	return 0.0
+
+## Flat shape laid onto the face, used for eyes, brows and mouth.
+static func _decal(k: MeshKit, c: Vector2, poly: Array, idx: int, lift: float) -> void:
+	var tris := Geometry2D.triangulate_polygon(PackedVector2Array(poly))
+	for t in range(0, tris.size(), 3):
+		var pp := []; var nn := []
+		for q in 3:
+			var p: Vector2 = c + poly[tris[t + q]]
+			var z := face_z(p.x, p.y)
+			var n := Vector3(p.x * 1.1, 0, maxf(z, .02)).normalized()
+			pp.append(Vector3(p.x, p.y, z) + n * lift); nn.append(n)
+		k.tri(pp, nn, [idx, idx, idx])
+
+static func _oval(rx: float, ry: float, o := Vector2.ZERO, n := 12) -> Array:
+	var a := []
+	for j in n: a.append(o + Vector2(cos(TAU * j / n) * rx, sin(TAU * j / n) * ry))
+	return a
+
+static func _arc(r0: Vector2, r1: Vector2, from: float, to: float, sx: float, extra := []) -> Array:
+	var a := []
+	for j in 9: a.append(Vector2(cos(deg_to_rad(lerpf(from, to, j / 8.0))) * r1.x * sx, sin(deg_to_rad(lerpf(from, to, j / 8.0))) * r1.y))
+	for e in extra: a.append(Vector2(e.x * sx, e.y))
+	for j in 9: a.append(Vector2(cos(deg_to_rad(lerpf(to, from, j / 8.0))) * r0.x * sx, sin(deg_to_rad(lerpf(to, from, j / 8.0))) * r0.y))
+	return a
+
+static func _dims(build: int) -> Dictionary:
+	if build == 0: return {sw = .136, ch = Vector2(.098, .082), wa = Vector2(.072, .06), hp = Vector2(.106, .085), ar = .035, lr = .064, bust = .012}
+	return {sw = .158, ch = Vector2(.122, .088), wa = Vector2(.092, .07), hp = Vector2(.102, .084), ar = .043, lr = .07, bust = .003}
+
+static func _body(k: MeshKit, s: Dictionary) -> void:
 	k.skinned = true
-	var skin: int = k.col(s.skin)
-	var a: int = k.col(s.a); var b: int = k.col(s.b); var c: int = k.col(s.c)
-	var dark := k.col("leather0")
-	# torso, blended between hips and chest
+	var d := _dims(s.build)
+	var sw: float = d.sw; var ch: Vector2 = d.ch; var wa: Vector2 = d.wa; var hp: Vector2 = d.hp
 	k.bone = Rig.HIPS; k.bone2 = Rig.CHEST
-	k.loft([Vector3(0, .58, 0), Vector3(0, .66, 0), Vector3(0, .76, 0), Vector3(0, .88, .005), Vector3(0, 1.0, 0), Vector3(0, 1.06, -.005), Vector3(0, 1.1, 0)],
-		[Vector2(.11, .09), Vector2(.13, .1), Vector2(.105, .085), Vector2(.125, .1), Vector2(.15, .1), Vector2(.115, .085), Vector2(.055, .055)],
-		[a, a, a, s.chest_i, s.chest_i, c], 12, true, true, [0, 0, .3, .9, 1, 1, 1])
+	k.loft([Vector3(0, .82, 0), Vector3(0, .9, 0), Vector3(0, .98, 0), Vector3(0, 1.05, 0), Vector3(0, 1.15, .004), Vector3(0, 1.24, d.bust), Vector3(0, 1.31, 0), Vector3(0, 1.352, -.004)],
+		[hp * .7, hp, (hp + wa) * .5, wa, (wa + ch) * .5, ch, Vector2(sw * .9, .066), Vector2(.048, .044)],
+		[s.hip_i, s.hip_i, s.torso_i, s.torso_i, s.torso_i, s.torso_i, s.collar_i], 12, true, true, [0, 0, .15, .5, .85, 1, 1, 1])
 	k.bone2 = -1
-	# belt and buckle
-	k.bone = Rig.HIPS
-	k.loft([Vector3(0, .69, 0), Vector3(0, .74, 0)], [Vector2(.135, .11), Vector2(.125, .102)], dark, 12)
-	k.box(Vector3(0, .715, .11), Vector3(.055, .05, .02), k.col("brass1"))
-	# neck
 	k.bone = Rig.CHEST
-	k.loft([Vector3(0, 1.06, 0), Vector3(0, 1.16, .0)], [.05, .046], skin, 8)
-	# head
-	k.bone = Rig.HEAD
-	k.loft([Vector3(0, 1.115, .035), Vector3(0, 1.14, .03), Vector3(0, 1.19, .018), Vector3(0, 1.26, .005), Vector3(0, 1.33, 0), Vector3(0, 1.41, 0), Vector3(0, 1.47, 0)],
-		[Vector2(.035, .035), Vector2(.085, .085), Vector2(.14, .142), Vector2(.17, .172), Vector2(.175, .178), Vector2(.14, .14), Vector2(.05, .05)], skin, 16)
-	for sx in [1.0, -1.0]: # ears
-		k.ball(Vector3(.172 * sx, 1.27, -.01), Vector3(.022, .04, .03), skin, 6, 4)
-		k.glow = .3
-		k.ball(Vector3(.1 * sx, 1.213, .142), Vector3(.024, .011, .008), k.col("blush"), 6, 4)
-		k.glow = 0
-	k.box(Vector3(0, 1.185, .165), Vector3(.036, .007, .008), k.col("vesk_hair0") if s.skin != "skin2" else k.col("black"))
-	# eyes
-	k.bone = Rig.EYES
-	for sx in [1.0, -1.0]:
-		var e := Vector3(.068 * sx, 1.272, .158)
-		k.xf = Transform3D(Basis(Vector3.UP, .34 * sx), e)
-		k.glow = .3
-		k.ball(Vector3.ZERO, Vector3(.037, .046, .012), k.col("white"), 10, 6)
-		k.ball(Vector3(-.003 * sx, -.003, .006), Vector3(.027, .041, .011), k.col(s.eye), 10, 6)
-		k.ball(Vector3(-.003 * sx, .004, .011), Vector3(.014, .024, .009), k.col("black"), 8, 5)
-		k.glow = .6
-		k.ball(Vector3(.009, .018, .019), Vector3(.0085, .011, .004), k.col("white"), 6, 4)
-		k.glow = 0
-		k.box(Vector3(0, .046, .01), Vector3(.08, .013, .012), k.col("black"), Vector3(0, 0, .1 * sx))
-		k.xf = Transform3D.IDENTITY
-	k.bone = Rig.HEAD
-	for sx in [1.0, -1.0]:
-		k.box(Vector3(.07 * sx, 1.352, .162), Vector3(.06, .012, .012), k.col(s.hair0), Vector3(-.1, .34 * sx, s.brow * sx))
-	# arms
+	k.kind = .25
+	k.loft([Vector3(0, 1.335, -.004), Vector3(0, 1.42, .004)], [.034 if s.build == 0 else .04, .036 if s.build == 0 else .041], s.skin, 8)
+	k.kind = 0
+	var ar: float = d.ar
 	for side in [[1.0, Rig.ARM_L, Rig.FORE_L, Rig.HAND_L], [-1.0, Rig.ARM_R, Rig.FORE_R, Rig.HAND_R]]:
 		var x: float = side[0]
 		k.bone = side[1]; k.bone2 = side[2]
-		k.loft([Vector3(.135 * x, 1.05, 0), Vector3(.165 * x, 1.03, 0), Vector3(.17 * x, .94, 0), Vector3(.174 * x, .85, 0), Vector3(.176 * x, .80, 0), Vector3(.18 * x, .70, 0)],
-			[.045, .056, .048, .043, .041, .036], [s.sleeve_i, s.sleeve_i, s.sleeve_i, s.fore_i, s.fore_i], 9, true, true, [0, 0, 0, .4, 1, 1])
+		k.loft([Vector3(sw * .84 * x, 1.325, 0), Vector3((sw + .012) * x, 1.31, 0), Vector3((sw + .022) * x, 1.2, 0), Vector3((sw + .03) * x, 1.1, 0), Vector3((sw + .033) * x, 1.05, 0), Vector3((sw + .04) * x, .87, 0)],
+			[ar * .9, ar * 1.1, ar, ar * .88, ar * .84, ar * .64], [s.sleeve_i, s.sleeve_i, s.sleeve_i, s.fore_i, s.fore_i], 8, true, true, [0, 0, 0, .4, 1, 1])
 		k.bone2 = -1
-		k.bone = side[2]
-		k.loft([Vector3(.177 * x, .78, 0), Vector3(.18 * x, .67, 0)], [.045, .056 if not s.robe else .085], [s.cuff_i], 9)
-		k.loft([Vector3(.18 * x, .685, 0), Vector3(.18 * x, .665, 0)], [.06 if not s.robe else .09, .06 if not s.robe else .092], [k.col("brass1")], 9)
 		k.bone = side[3]
-		k.ball(Vector3(.18 * x, .615, .005), Vector3(.034, .048, .04), s.hand_i, 8, 6)
-		k.ball(Vector3(.155 * x, .625, .03), Vector3(.014, .026, .016), s.hand_i, 6, 4)
-	# legs
+		k.ball(Vector3((sw + .043) * x, .805, .004), Vector3(.021, .05, .03), s.hand_i, 8, 6)
+		k.ball(Vector3((sw + .026) * x, .82, .026), Vector3(.01, .024, .013), s.hand_i, 6, 4)
+	var lr: float = d.lr
 	for side in [[1.0, Rig.LEG_L, Rig.SHIN_L], [-1.0, Rig.LEG_R, Rig.SHIN_R]]:
 		var x: float = side[0]
 		k.bone = side[1]; k.bone2 = side[2]
-		k.loft([Vector3(.075 * x, .66, 0), Vector3(.08 * x, .56, 0), Vector3(.082 * x, .42, .004), Vector3(.082 * x, .35, .006), Vector3(.082 * x, .29, 0), Vector3(.082 * x, .12, -.004)],
-			[.075, .076, .06, .054, .052, .04], s.leg_i, 9, true, true, [0, 0, .1, .5, 1, 1])
+		k.loft([Vector3(.07 * x, .88, 0), Vector3(.076 * x, .78, 0), Vector3(.078 * x, .6, .004), Vector3(.078 * x, .48, .008), Vector3(.078 * x, .42, .002), Vector3(.078 * x, .12, -.004)],
+			[lr, lr * 1.02, lr * .82, lr * .68, lr * .66, lr * .48], [s.thigh_i, s.thigh_i, s.thigh_i, s.shin_i, s.shin_i], 9, true, true, [0, 0, .1, .5, 1, 1])
 		k.bone2 = -1
 		k.bone = side[2]
-		k.loft([Vector3(.082 * x, .31, 0), Vector3(.082 * x, .28, 0), Vector3(.082 * x, .16, -.004), Vector3(.082 * x, .07, 0)], [.068, .064, .05, .055], [s.trim_i, s.boot_i, s.boot_i], 9)
-		k.loft([Vector3(.082 * x, .045, -.055), Vector3(.082 * x, .05, 0), Vector3(.084 * x, .045, .07), Vector3(.086 * x, .03, .115)], [Vector2(.045, .04), Vector2(.052, .048), Vector2(.05, .04), Vector2(.03, .02)], s.boot_i, 8)
-		k.box(Vector3(.083 * x, .008, .02), Vector3(.1, .018, .19), dark)
+		var bt: float = s.boot_top
+		k.loft([Vector3(.078 * x, bt + .025, .002), Vector3(.078 * x, bt, .002), Vector3(.078 * x, .2, -.002), Vector3(.078 * x, .07, 0)], [lr * .8, lr * .74, lr * .62, lr * .7], [s.trim_i, s.boot_i, s.boot_i], 9)
+		k.loft([Vector3(.078 * x, .05, -.052), Vector3(.078 * x, .055, 0), Vector3(.08 * x, .046, .07), Vector3(.082 * x, .028, .122)], [Vector2(.036, .036), Vector2(.043, .046), Vector2(.04, .034), Vector2(.026, .016)], s.boot_i, 8)
+		k.box(Vector3(.08 * x, .008, .03), Vector3(.062, .016, .17), k.col("leather0"))
 
-static func _shell(k: MeshKit, hi: int, lo: int, cut: float, back_y: float) -> void:
+static func _head(k: MeshKit, s: Dictionary) -> void:
+	k.bone = Rig.HEAD; k.kind = .25
+	var pts := []; var rs := []
+	for r in HEAD_ROWS:
+		pts.append(Vector3(0, r[0], r[3])); rs.append(Vector2(r[1], r[2]))
+	k.loft(pts, rs, s.skin, 16)
+	for sx in [1.0, -1.0]: k.ball(Vector3(.112 * sx, 1.488, -.006), Vector3(.013, .029, .02), s.skin, 6, 4)
+	k.kind = .75
+	var ink := k.col("black")
+	var mid := Vector2(0, 1.487)
+	for sx in [1.0, -1.0]: # brows
+		_decal(k, mid, [Vector2(.02 * sx, .046 + s.tilt), Vector2(.05 * sx, .058), Vector2(.071 * sx, .05 - s.tilt * .5), Vector2(.05 * sx, .051), Vector2(.02 * sx, .04 + s.tilt)], s.brow, .003)
+	_decal(k, Vector2(0, 1.424), [Vector2(-.011, .001), Vector2(0, -.0012), Vector2(.011, .001), Vector2(.004, -.0036), Vector2(-.004, -.0036)], k.col("lip"), .003)
+	_decal(k, Vector2(0, 1.453), [Vector2(0, .004), Vector2(.003, -.002), Vector2(-.001, -.002)], k.col("lip"), .003)
+	if s.blush:
+		for sx in [1.0, -1.0]: _decal(k, Vector2(.062 * sx, 1.452), _oval(.016, .007), k.col("blush"), .0025)
+	k.bone = Rig.EYES
+	for sx in [1.0, -1.0]:
+		var c := Vector2(.047 * sx, 1.487)
+		_decal(k, c, _oval(.024, .03), k.col("white"), .0025)
+		_decal(k, c, _oval(.0178, .0265, Vector2(-.002 * sx, -.002)), s.eye, .004)
+		_decal(k, c, _oval(.0125, .012, Vector2(-.002 * sx, -.0135)), s.eye2, .0052)
+		_decal(k, c, _oval(.0075, .013, Vector2(-.002 * sx, .002)), ink, .0064)
+		_decal(k, c, _arc(Vector2(.0178, .0265), Vector2(.0178, .0265), 30, 150, 1.0, [Vector2(-.002 * sx - .0178, .008), Vector2(-.002 * sx + .0178, .008)]).map(func(q): return q + Vector2(-.002 * sx, -.002)), ink, .0046)
+		k.glow = 1
+		_decal(k, c, _oval(.006, .0078, Vector2(.0075, .012)), k.col("white"), .0078)
+		_decal(k, c, _oval(.0032, .004, Vector2(-.008, -.013)), k.col("white"), .0078)
+		k.glow = 0
+		_decal(k, c, _arc(Vector2(.0245, .0295), Vector2(.0275, .038), 172, 8, sx, [Vector2(.037, .012)]), ink, .0085)
+		_decal(k, c, _arc(Vector2(.021, .0285), Vector2(.021, .031), 222, 318, sx), ink, .0085)
+	k.kind = 0
+
+static func _skirt(k: MeshKit, rings: Array, cols: Array, sides: int, hem_w: float, inner: int) -> void:
+	k.bone = Rig.HIPS
+	var g := []; var nn := []; var ww := []
+	for i in rings.size():
+		var r: Array = rings[i]; var row := []; var nrow := []
+		for j in sides:
+			var t := TAU * (j + .5) / sides
+			row.append(Vector3(sin(t) * r[1], r[0], cos(t) * r[2] + (r[3] if r.size() > 3 else 0.0)))
+			nrow.append(Vector3(sin(t) * r[2], .3 * maxf(r[1], r[2]), cos(t) * r[1]).normalized())
+		g.append(row); nn.append(nrow)
+		ww.append(hem_w * pow(float(i) / (rings.size() - 1), 1.3))
+	var z := [Vector2.ZERO, Vector2.ZERO, Vector2.ZERO]
+	for i in rings.size() - 1:
+		var ci: int = cols[mini(i, cols.size() - 1)]
+		for j in sides:
+			var j2 := (j + 1) % sides
+			for t in [[[i, j], [i, j2], [i + 1, j2]], [[i, j], [i + 1, j2], [i + 1, j]]]:
+				var pp := []; var n3 := []; var n4 := []; var w := []; var b := []
+				for q in t:
+					var v: Vector3 = g[q[0]][q[1]]
+					pp.append(v); n3.append(nn[q[0]][q[1]]); n4.append(-nn[q[0]][q[1]]); w.append(ww[q[0]]); b.append(Rig.LEG_L if v.x > 0 else Rig.LEG_R)
+				k.tri(pp, n3, [ci, ci, ci], w, z, b)
+				k.tri(pp, n4, [inner, inner, inner], w, z, b)
+
+## A tapering strand of hair along a curve from a through m (control point) to e.
+static func _lock(k: MeshKit, a: Vector3, m: Vector3, e: Vector3, w: float, idx: int, th := .4, tip := -1) -> void:
+	var out := Vector3(a.x - HC.x, 0, a.z - HC.z)
+	k.loft_ref = out.normalized() if out.length() > .012 else Vector3.BACK
+	var pts := []; var rs := []; var cs := []
+	var prof := [.7, 1.0, .95, .78, .5, .04]
+	for j in 6:
+		var t := j / 5.0
+		pts.append(a.lerp(m, t).lerp(m.lerp(e, t), t))
+		rs.append(Vector2(w * prof[j], w * prof[j] * th))
+		if j < 5: cs.append(tip if tip >= 0 and j >= 3 else idx)
+	k.loft(pts, rs, cs, 6, true, true)
+	k.loft_ref = Vector3.BACK
+
+static func _scalp(k: MeshKit, hi: int, lo: int, back_y := -.75) -> void:
 	k.bone = Rig.HEAD
 	var f := func(d: Vector3) -> int:
-		if d.z > cut and d.y < .42: return -1
-		if d.z > -.1 and absf(d.x) > .8 and d.y < -.15: return -1
+		if d.z > .2 and d.y < .5 - d.z * .12: return -1
 		if d.y < back_y: return -1
+		if d.z > -.25 and absf(d.x) > .72 and d.y < -.2: return -1
 		return hi if d.y > .3 else lo
-	k.ball(Vector3(0, 1.32, -.012), Vector3(.2, .192, .205), hi, 18, 12, true, f)
+	k.ball(HC + Vector3(0, .004, -.006), Vector3(HR * 1.07, HR * 1.14, HR * 1.09), hi, 18, 12, true, f)
 
-static func _spike(k: MeshKit, a: Vector3, m: Vector3, e: Vector3, r: float, idx: int, thin := .5) -> void:
-	k.loft([a, a.lerp(m, .55) + (m - a.lerp(e, .5)) * .3, m, m.lerp(e, .6), e], [Vector2(r * .7, r * thin), Vector2(r, r * thin), Vector2(r * .85, r * thin), Vector2(r * .45, r * thin * .6), Vector2(.001, .001)], idx, 6)
+## spec rows: x on the forehead, height of the tip, sideways sweep
+static func _bangs(k: MeshKit, spec: Array, idx: int) -> void:
+	k.bone = Rig.HEAD
+	for q in spec:
+		var x: float = q[0]; var x2: float = x + q[2]
+		_lock(k, P(x * .5, 1.03, .36), P(x, .95, sqrt(maxf(.1, 1.25 - x * x)) * 1.04), P(x2 * 1.02, q[1], sqrt(maxf(.1, 1.32 - x2 * x2))), HR * .33, idx)
+
+static func hair(k: MeshKit, style: int, hi: int, lo: int) -> void:
+	k.skinned = true
+	k.kind = .5
+	var straight := [[-.74, -.2, 0.0], [-.45, -.02, 0.0], [-.15, .06, 0.0], [.15, .06, 0.0], [.45, -.02, 0.0], [.74, -.2, 0.0]]
+	var swept := [[-.72, -.25, -.12], [-.42, .0, -.14], [-.12, .1, -.12], [.2, -.05, .1], [.5, -.18, .12], [.78, -.38, .08]]
+	match style:
+		0: # windswept
+			_scalp(k, hi, lo)
+			_bangs(k, swept, hi)
+			for sx in [1.0, -1.0]: _lock(k, P(.9 * sx, .45, .2), P(1.22 * sx, -.1, .25), P(1.0 * sx, -.8, .32), HR * .28, lo)
+			for q in [[0, .95, -.45, 0, 1.3, -1.45], [.55, .85, -.45, 1.0, 1.1, -1.35], [-.55, .85, -.45, -1.0, 1.1, -1.35], [.88, .35, -.6, 1.5, .25, -1.3], [-.88, .35, -.6, -1.5, .25, -1.3],
+					[0, .35, -1.0, 0, .3, -1.9], [.5, -.3, -.9, 1.0, -.8, -1.5], [-.5, -.3, -.9, -1.0, -.8, -1.5], [0, -.5, -.95, 0, -1.3, -1.45]]:
+				var a := Vector3(q[0], q[1], q[2]); var e := Vector3(q[3], q[4], q[5])
+				_lock(k, P(a.x, a.y, a.z), HC + ((a + e) * .5 + Vector3(0, .28, 0)) * HR, P(e.x, e.y, e.z), HR * .36, hi if a.y > .2 else lo, .5)
+		1: # long
+			_scalp(k, hi, lo)
+			_bangs(k, straight, hi)
+			for sx in [1.0, -1.0]: _lock(k, P(.92 * sx, .5, .25), P(1.18 * sx, -1.2, .45), P(.95 * sx, -3.4, .6), HR * .3, lo)
+			k.bone = Rig.TAIL
+			k.loft([P(0, .5, -.85), P(0, -.6, -1.25), P(0, -2.2, -1.35), P(0, -4.0, -1.4), P(0, -5.6, -1.3), P(0, -6.7, -1.15)],
+				[Vector2(.85, .4) * HR, Vector2(1.25, .5) * HR, Vector2(1.3, .42) * HR, Vector2(1.2, .36) * HR, Vector2(.9, .28) * HR, Vector2(.02, .02) * HR], [hi, lo, lo, lo, lo], 10)
+			for sx in [1.0, -1.0]: _lock(k, P(.7 * sx, .2, -.8), P(1.5 * sx, -2.4, -1.3), P(1.1 * sx, -5.6, -1.2), HR * .4, lo)
+		2: # ponytail
+			_scalp(k, hi, lo)
+			_bangs(k, swept, hi)
+			for sx in [1.0, -1.0]: _lock(k, P(.9 * sx, .45, .2), P(1.2 * sx, -.4, .3), P(.98 * sx, -1.5, .38), HR * .26, lo)
+			k.bone = Rig.TAIL
+			k.kind = 0
+			k.loft([P(0, .82, -.92), P(0, .95, -1.2)], [HR * .3, HR * .34], k.col("brass1"), 8)
+			k.kind = .5
+			k.loft([P(0, .9, -1.1), P(0, 1.3, -1.6), P(0, .8, -2.25), P(0, -.8, -2.6), P(0, -2.6, -2.45), P(0, -3.9, -2.1)],
+				[HR * .3, HR * .5, HR * .56, HR * .48, HR * .34, HR * .02], [hi, hi, lo, lo, lo], 8)
+		3: # bob
+			_scalp(k, hi, lo, -.9)
+			_bangs(k, straight, hi)
+			for j in 9:
+				var t := lerpf(1.1, TAU - 1.1, j / 8.0)
+				var d := Vector2(sin(t), cos(t))
+				_lock(k, P(d.x * .9, .45, d.y * .9), P(d.x * 1.3, -.45, d.y * 1.3), P(d.x * 1.02, -1.22, d.y * 1.02), HR * .42, lo)
+		4: # twin tails
+			_scalp(k, hi, lo)
+			_bangs(k, straight, hi)
+			for sx in [1.0, -1.0]: _lock(k, P(.9 * sx, .45, .2), P(1.2 * sx, -.3, .3), P(1.0 * sx, -1.2, .36), HR * .26, lo)
+			k.bone = Rig.TAIL
+			for sx in [1.0, -1.0]:
+				k.kind = 0
+				k.loft([P(.88 * sx, .68, -.4), P(1.12 * sx, .78, -.5)], [HR * .24, HR * .27], k.col("mc_b"), 7)
+				k.kind = .5
+				k.loft([P(1.0 * sx, .72, -.45), P(1.55 * sx, .9, -.6), P(1.9 * sx, -.2, -.7), P(1.85 * sx, -2.2, -.7), P(1.65 * sx, -4.0, -.6), P(1.55 * sx, -5.0, -.5)],
+					[HR * .24, HR * .4, HR * .46, HR * .4, HR * .28, HR * .02], [hi, hi, lo, lo, lo], 7)
+		5: # short
+			_scalp(k, hi, lo, -.85)
+			_bangs(k, [[-.78, -.05, -.1], [-.5, .3, -.2], [-.2, .42, -.25], [.1, .3, .25], [.42, .1, .2], [.75, -.1, .1]], hi)
+			for sx in [1.0, -1.0]: _lock(k, P(.9 * sx, .4, .15), P(1.15 * sx, 0, .2), P(1.0 * sx, -.45, .25), HR * .24, lo)
+			for j in 5:
+				var t := lerpf(2.2, TAU - 2.2, j / 4.0)
+				var d := Vector2(sin(t), cos(t))
+				_lock(k, P(d.x * .85, .1, d.y * .85), P(d.x * 1.2, -.5, d.y * 1.2), P(d.x * 1.0, -1.02, d.y * 1.0), HR * .4, lo)
+	k.kind = 0
+	k.bone = Rig.HEAD
 
 static func _weapon_space(k: MeshKit) -> void:
 	k.bone = Rig.WEAPON
 	# local +Y of the weapon points forward (+Z) from the fist
 	k.xf = Transform3D(Basis(Vector3.RIGHT, PI / 2), Rig.HERO[Rig.WEAPON][2])
 
-static func rook() -> MeshKit:
-	var k := MeshKit.new()
-	var A := k.col("rook_a"); var B := k.col("rook_b"); var C := k.col("rook_c")
-	_hero_base(k, {skin = "skin1", a = "rook_a", b = "rook_b", c = "rook_c", eye = "eye_r", hair0 = "rook_hair0", brow = .2, robe = false,
-		chest_i = A, sleeve_i = A, fore_i = C, cuff_i = k.col("leather1"), hand_i = k.col("leather0"), leg_i = k.col("leather0"), boot_i = k.col("leather1"), trim_i = C})
-	# coat tails, split at front and back
-	k.bone = Rig.HIPS
-	for sx in [1.0, -1.0]:
-		for q in [[.35, 1.35, .44], [1.5, 2.9, .36]]:
-			var pts := []
-			for j in 4:
-				var t: float = lerpf(q[0], q[1], j / 3.0)
-				pts.append([Vector3(sin(t) * .128 * sx, .71, cos(t) * .105), Vector3(sin(t) * .2 * sx, q[2], cos(t) * .18)])
-			for j in 3:
-				var mid: Vector3 = (pts[j][0] + pts[j + 1][1]) * Vector3(1, 0, 1)
-				var lo0: Vector3 = pts[j][0].lerp(pts[j][1], .86); var lo1: Vector3 = pts[j + 1][0].lerp(pts[j + 1][1], .86)
-				k.quad(pts[j][0], pts[j + 1][0], lo1, lo0, mid, A)
-				k.quad(lo0, lo1, pts[j + 1][1], pts[j][1], mid, B)
-				k.quad(pts[j][0] * .97, pts[j + 1][0] * .97, pts[j + 1][1] - mid * .03, pts[j][1] - mid * .03, -mid, B)
-	k.bone = Rig.CHEST
-	# lapel lines and collar
-	for sx in [1.0, -1.0]:
-		k.box(Vector3(.045 * sx, .93, .1), Vector3(.018, .2, .012), C, Vector3(-.05, .3 * sx, .18 * sx))
-	k.loft([Vector3(0, 1.04, -.005), Vector3(0, 1.09, -.01), Vector3(0, 1.115, -.012)], [Vector2(.1, .09), Vector2(.105, .1), Vector2(.09, .085)], B, 12)
-	k.ball(Vector3(.05, 1.05, .09), Vector3(.035, .03, .025), B, 7, 5)
-	# pauldron
-	k.bone = Rig.ARM_R
-	k.ball(Vector3(-.175, 1.045, 0), Vector3(.075, .06, .078), k.col("metal1"), 9, 6, false)
-	k.loft([Vector3(-.178, 1.0, 0), Vector3(-.182, .975, 0)], [.07, .074], k.col("brass1"), 9)
-	# scarf trailing in place of a cape
+static func _ribbon(k: MeshKit, pts: Array, w: float, cols: Array) -> void:
 	k.bone = Rig.CAPE; k.bone2 = Rig.CAPE2
-	for q in [[-.05, .0, B], [.05, .06, B]]:
-		k.loft([Vector3(q[0] * .6, 1.08, -.09), Vector3(q[0], .97, -.15), Vector3(q[0] * 1.2, .8 + q[1], -.18), Vector3(q[0] * 1.4, .62 + q[1], -.2), Vector3(q[0] * 1.5, .5 + q[1], -.21)],
-			[Vector2(.035, .02), Vector2(.05, .012), Vector2(.055, .01), Vector2(.058, .01), Vector2(.05, .008)], [B, B, B, C], 6, true, true, [0, 0, .5, 1, 1])
+	var rs := []; var ws := []
+	for j in pts.size():
+		rs.append(Vector2(w * (.6 + .4 * j / (pts.size() - 1.0)), .008)); ws.append(clampf((j - 1.0) / (pts.size() - 2.0), 0, 1))
+	k.loft(pts, rs, cols, 6, true, true, ws)
 	k.bone2 = -1
-	# hair: windswept spikes
-	var h0 := k.col("rook_hair0"); var h1 := k.col("rook_hair1")
-	_shell(k, h1, h0, .3, -.55)
-	k.bone = Rig.HEAD
-	for q in [[-.13, .03, .26], [-.07, .05, .235], [0.0, .055, .225], [.06, .05, .25], [.12, .03, .27]]:
-		_spike(k, Vector3(q[0] * .7 + .03, 1.475, .07), Vector3(q[0] * 1.05, 1.43, .175), Vector3(q[0] * 1.15 - .035, 1.475 - q[2] * .55, .2 - absf(q[0]) * .25), .05, h1)
-	for sx in [1.0, -1.0]:
-		_spike(k, Vector3(.15 * sx, 1.42, .05), Vector3(.195 * sx, 1.34, .06), Vector3(.18 * sx, 1.2, .07), .045, h0)
-	for q in [[0, 1.5, -.02, 0, 1.6, -.16], [.09, 1.47, -.04, .19, 1.56, -.18], [-.09, 1.47, -.04, -.19, 1.55, -.17], [.13, 1.4, -.1, .27, 1.43, -.22], [-.13, 1.4, -.1, -.27, 1.42, -.22],
-			[0, 1.42, -.15, 0, 1.44, -.34], [.08, 1.32, -.17, .16, 1.28, -.31], [-.08, 1.32, -.17, -.16, 1.28, -.31], [0, 1.24, -.17, 0, 1.14, -.28]]:
-		var a := Vector3(q[0], q[1], q[2]); var e := Vector3(q[3], q[4], q[5])
-		_spike(k, a, a.lerp(e, .5) + Vector3(0, .02, 0), e, .075, h1 if q[1] > 1.38 else h0, .8)
-	# broad blade with a flame core
-	_weapon_space(k)
-	k.loft([Vector3(0, -.13, 0), Vector3(0, .1, 0)], [.018, .018], k.col("leather0"), 6)
-	k.ball(Vector3(0, -.15, 0), Vector3(.03, .03, .03), k.col("brass1"), 6, 4, false)
-	k.box(Vector3(0, .115, 0), Vector3(.22, .035, .05), k.col("brass1"), Vector3.ZERO, .8)
-	k.blade(Vector3(0, .13, 0), .86, .15, .035, k.col("metal0"), k.col("metal2"))
+
+static func mc_hair(style: int) -> MeshKit:
+	var k := MeshKit.new()
+	hair(k, style, k.col("mc_hair1"), k.col("mc_hair0"))
+	return k
+
+## The player's own hero. Colours come from mc_* palette entries, so one mesh serves every choice.
+static func mc_body(build: int) -> MeshKit:
+	var k := MeshKit.new()
+	var A := k.col("mc_a"); var A2 := k.col("mc_a2"); var B := k.col("mc_b"); var skin := k.col("mc_skin")
+	var L0 := k.col("leather0"); var L1 := k.col("leather1"); var br := k.col("brass1")
+	var d := _dims(build)
+	var sw: float = d.sw; var ch: Vector2 = d.ch; var wa: Vector2 = d.wa; var hp: Vector2 = d.hp
+	_body(k, {build = build, skin = skin, hip_i = L0, torso_i = A, collar_i = A, sleeve_i = A, fore_i = skin, hand_i = L0, thigh_i = L0, shin_i = L0, boot_i = L1, boot_top = .43, trim_i = B})
+	_head(k, {skin = skin, eye = k.col("mc_eye"), eye2 = k.col("mc_eye2"), brow = k.col("mc_hair0"), tilt = .002, blush = false})
+	# tunic hem, belt and trim
+	_skirt(k, [[1.03, wa.x * 1.06, wa.y * 1.08], [.94, hp.x * 1.1, hp.y * 1.15], [.84, hp.x * 1.24, hp.y * 1.4], [.775, hp.x * 1.32, hp.y * 1.55]], [A, A, A2], 12, .4, L0)
+	k.bone = Rig.HIPS
+	k.loft([Vector3(0, .995, 0), Vector3(0, 1.04, 0)], [wa * 1.14 + Vector2(.004, .004), wa * 1.12 + Vector2(.004, .004)], L1, 12)
+	k.box(Vector3(0, 1.018, wa.y * 1.14 + .008), Vector3(.04, .04, .014), br)
+	k.bone = Rig.CHEST
+	k.box(Vector3(0, 1.15, (wa.y + ch.y) * .5 + .006), Vector3(.016, .19, .008), A2, Vector3(-.1, 0, 0))
+	k.box(Vector3(0, 1.17, (wa.y + ch.y) * .5 + .012), Vector3(.03, .22, .008), L1, Vector3(-.08, 0, .62))
 	k.glow = 1
-	for j in 7:
-		k.box(Vector3(0, .2 + j * .085, 0), Vector3(.026, .07, .04 - j * .001), k.col("flame%d" % j))
+	k.ball(Vector3(0, 1.235, ch.y + d.bust + .008), Vector3(.016, .02, .01), k.col("flame3"), 6, 4, false)
+	k.glow = 0
+	# scarf with two trailing ends
+	k.loft([Vector3(0, 1.32, -.004), Vector3(0, 1.36, -.006), Vector3(0, 1.39, -.006)], [Vector2(.074, .068), Vector2(.08, .076), Vector2(.058, .056)], B, 10)
+	k.ball(Vector3(.045, 1.335, .062), Vector3(.03, .026, .022), B, 7, 5)
+	_ribbon(k, [Vector3(-.03, 1.36, -.07), Vector3(-.05, 1.25, -.12), Vector3(-.065, 1.1, -.15), Vector3(-.075, .96, -.165), Vector3(-.08, .88, -.17)], .05, [B, B, B, A2])
+	_ribbon(k, [Vector3(.03, 1.36, -.07), Vector3(.05, 1.27, -.115), Vector3(.062, 1.14, -.14), Vector3(.07, 1.02, -.155), Vector3(.074, .95, -.16)], .05, [B, B, B, A2])
+	# one pauldron, bracers, boot cuffs
+	k.bone = Rig.ARM_R
+	k.ball(Vector3(-(sw + .014), 1.322, 0), Vector3(.054, .042, .056), k.col("metal1"), 9, 6, true, Callable(), 0.0, -.2)
+	k.loft([Vector3(-(sw + .018), 1.3, 0), Vector3(-(sw + .02), 1.283, 0)], [.052, .054], br, 9)
+	for x in [1.0, -1.0]:
+		k.bone = Rig.FORE_L if x > 0 else Rig.FORE_R
+		k.loft([Vector3((sw + .033) * x, 1.03, 0), Vector3((sw + .036) * x, .96, 0), Vector3((sw + .04) * x, .885, 0)], [d.ar * .98, d.ar * .9, d.ar * .82], L1, 8)
+		for y in [1.03, .89]: k.loft([Vector3((sw + .034) * x, y, 0), Vector3((sw + .034) * x, y - .014, 0)], [d.ar * 1.02, d.ar * 1.02], br, 8)
+	# sword with a flame core
+	_weapon_space(k)
+	k.loft([Vector3(0, -.13, 0), Vector3(0, .1, 0)], [.016, .016], L0, 6)
+	k.ball(Vector3(0, -.15, 0), Vector3(.028, .028, .028), br, 6, 4, false)
+	k.box(Vector3(0, .115, 0), Vector3(.2, .032, .046), br, Vector3.ZERO, .8)
+	k.blade(Vector3(0, .13, 0), .88, .13, .03, k.col("metal0"), k.col("metal2"))
+	k.glow = 1
+	for j in 7: k.box(Vector3(0, .2 + j * .087, 0), Vector3(.022, .07, .036 - j * .001), k.col("flame%d" % j))
 	return k
 
 static func nerin() -> MeshKit:
 	var k := MeshKit.new()
-	var A := k.col("nerin_a"); var B := k.col("nerin_b"); var C := k.col("nerin_c")
-	_hero_base(k, {skin = "skin0", a = "nerin_a", b = "nerin_b", c = "nerin_c", eye = "eye_n", hair0 = "nerin_hair0", brow = -.04, robe = true,
-		chest_i = C, sleeve_i = C, fore_i = B, cuff_i = B, hand_i = k.col("skin0"), leg_i = C, boot_i = A, trim_i = k.col("brass1")})
-	# layered skirt
+	var A := k.col("nerin_a"); var B := k.col("nerin_b"); var C := k.col("nerin_c"); var skin := k.col("skin0"); var br := k.col("brass1")
+	var d := _dims(0)
+	var sw: float = d.sw; var ch: Vector2 = d.ch; var wa: Vector2 = d.wa; var hp: Vector2 = d.hp
+	_body(k, {build = 0, skin = skin, hip_i = C, torso_i = C, collar_i = C, sleeve_i = skin, fore_i = B, hand_i = skin, thigh_i = skin, shin_i = C, boot_i = A, boot_top = .3, trim_i = br})
+	_head(k, {skin = skin, eye = k.col("eye_n"), eye2 = k.col("eye_n2"), brow = k.col("nerin_hair0"), tilt = -.002, blush = true})
+	hair(k, 1, k.col("nerin_hair1"), k.col("nerin_hair0"))
+	# layered skirt that follows the legs
+	_skirt(k, [[1.035, wa.x * 1.06, wa.y * 1.08], [.95, hp.x * 1.2, hp.y * 1.3], [.82, hp.x * 1.55, hp.y * 1.8], [.68, hp.x * 1.85, hp.y * 2.2], [.655, hp.x * 1.9, hp.y * 2.26]], [B, B, B, br], 14, .55, A)
+	_skirt(k, [[1.04, wa.x * 1.1, wa.y * 1.12], [.97, hp.x * 1.26, hp.y * 1.36], [.9, hp.x * 1.45, hp.y * 1.62], [.875, hp.x * 1.5, hp.y * 1.68]], [A, A, k.col("tide4")], 14, .3, A)
 	k.bone = Rig.HIPS
-	k.loft([Vector3(0, .73, 0), Vector3(0, .62, 0), Vector3(0, .46, -.005), Vector3(0, .3, -.012), Vector3(0, .27, -.012)], [Vector2(.12, .1), Vector2(.165, .145), Vector2(.21, .195), Vector2(.255, .24), Vector2(.262, .247)], [B, B, B, k.col("brass1")], 14, false)
-	for j in 7:
-		var t := TAU * (j + .5) / 7.0
-		if absf(wrapf(t, -PI, PI)) < .5: continue
-		k.xf = Transform3D(Basis(Vector3.UP, t), Vector3.ZERO)
-		k.quad(Vector3(-.05, .735, .108), Vector3(.05, .735, .108), Vector3(.085, .5, .222), Vector3(-.085, .5, .222), Vector3(0, .3, 1), A)
-		k.flat(Vector3(.085, .5, .222), Vector3(-.085, .5, .222), Vector3(0, .43, .245), Vector3(0, .3, 1), A)
-	k.xf = Transform3D.IDENTITY
-	k.glow = .8
-	k.quad(Vector3(-.03, .68, .125), Vector3(.03, .68, .125), Vector3(.04, .33, .262), Vector3(-.04, .33, .262), Vector3(0, .3, 1), k.col("tide1"))
-	k.glow = 0
-	k.bone = Rig.CHEST
+	k.loft([Vector3(0, 1.0, 0), Vector3(0, 1.045, 0)], [wa * 1.16 + Vector2(.004, .004), wa * 1.14 + Vector2(.004, .004)], br, 12)
+	# bow at the back with long ends
+	k.bone = Rig.HIPS
+	for sx in [1.0, -1.0]: k.ball(Vector3(.05 * sx, 1.03, -(wa.y + .035)), Vector3(.05, .03, .022), B, 7, 5)
 	# capelet and brooch
-	k.loft([Vector3(0, 1.1, -.005), Vector3(0, 1.05, -.005), Vector3(0, .97, -.005), Vector3(0, .95, -.005)], [Vector2(.07, .07), Vector2(.15, .115), Vector2(.2, .145), Vector2(.206, .15)], [A, A, k.col("brass1")], 14, false)
+	k.bone = Rig.CHEST
+	k.loft([Vector3(0, 1.375, -.004), Vector3(0, 1.335, -.004), Vector3(0, 1.26, -.002), Vector3(0, 1.235, -.002)], [Vector2(.05, .05), Vector2(sw * 1.0, .084), Vector2(sw * 1.3, .116), Vector2(sw * 1.34, .12)], [A, A, br], 14)
 	k.glow = 1
-	k.ball(Vector3(0, 1.03, .125), Vector3(.022, .028, .014), k.col("tide3"), 6, 4, false)
+	k.ball(Vector3(0, 1.3, .1), Vector3(.018, .023, .012), k.col("tide3"), 6, 4, false)
 	k.glow = 0
-	# long hair
-	var h0 := k.col("nerin_hair0"); var h1 := k.col("nerin_hair1")
-	_shell(k, h1, h0, .32, -.7)
+	# wide sleeves from the elbow
+	for x in [1.0, -1.0]:
+		k.bone = Rig.FORE_L if x > 0 else Rig.FORE_R
+		k.loft([Vector3((sw + .032) * x, 1.07, 0), Vector3((sw + .036) * x, .98, 0), Vector3((sw + .041) * x, .875, 0), Vector3((sw + .041) * x, .862, 0)], [.036, .05, .074, .076], [B, B, br], 9)
+		k.bone = Rig.ARM_L if x > 0 else Rig.ARM_R
+		k.loft([Vector3((sw + .029) * x, 1.115, 0), Vector3((sw + .03) * x, 1.095, 0)], [.039, .039], br, 8)
+	# circlet gem and fin ornaments
 	k.bone = Rig.HEAD
-	for q in [[-.14, .3], [-.095, .2], [-.045, .165], [.01, .15], [.065, .18], [.115, .24], [.15, .32]]:
-		_spike(k, Vector3(q[0] * .5, 1.49, .06), Vector3(q[0] * 1.05, 1.44, .17 - absf(q[0]) * .25), Vector3(q[0] * 1.2, 1.49 - q[1], .195 - absf(q[0]) * .45), .042, h1)
-	for sx in [1.0, -1.0]: # side locks
-		k.loft([Vector3(.16 * sx, 1.4, .06), Vector3(.195 * sx, 1.28, .075), Vector3(.185 * sx, 1.1, .09), Vector3(.165 * sx, .95, .11), Vector3(.17 * sx, .88, .115)], [.03, .038, .034, .024, .001], h0, 6)
-		k.loft([Vector3(.183 * sx, 1.12, .092), Vector3(.18 * sx, 1.09, .094)], [.04, .04], k.col("brass1"), 6)
-	k.bone = Rig.TAIL; k.bone2 = Rig.CAPE2
-	k.bone2 = -1
-	k.loft([Vector3(0, 1.42, -.13), Vector3(0, 1.28, -.2), Vector3(0, 1.1, -.215), Vector3(0, .9, -.225), Vector3(0, .7, -.22), Vector3(0, .52, -.2)], [Vector2(.1, .06), Vector2(.17, .07), Vector2(.165, .06), Vector2(.15, .05), Vector2(.11, .04), Vector2(.002, .002)], [h1, h0, h0, h0, k.col("nerin_b")], 10)
+	k.glow = 1
+	k.ball(P(0, .62, 1.06), Vector3(.012, .017, .008), k.col("tide3"), 6, 4, false)
+	k.glow = 0
 	for sx in [1.0, -1.0]:
-		k.loft([Vector3(.09 * sx, 1.35, -.15), Vector3(.15 * sx, 1.1, -.2), Vector3(.17 * sx, .85, -.23), Vector3(.13 * sx, .62, -.21)], [.05, .06, .05, .001], h0, 6)
-	# circlet
-	k.bone = Rig.HEAD
-	k.glow = 1
-	k.ball(Vector3(0, 1.425, .198), Vector3(.018, .026, .012), k.col("tide3"), 6, 4, false)
-	k.glow = 0
-	for sx in [1.0, -1.0]: # fin ornaments
-		k.xf = Transform3D(Basis.from_euler(Vector3(-.3, 1.25 * sx, 0)), Vector3(.205 * sx, 1.36, -.02))
-		k.plate([Vector2(-.02, -.03), Vector2(.03, -.02), Vector2(.02, .03), Vector2(.05, .09), Vector2(.0, .07), Vector2(-.01, .13), Vector2(-.04, .05)], .014, k.col("nerin_b"), k.col("tide3"))
+		k.xf = Transform3D(Basis.from_euler(Vector3(-.3, 1.25 * sx, 0)), P(1.12 * sx, .35, -.1))
+		k.plate([Vector2(-.016, -.024), Vector2(.024, -.016), Vector2(.016, .024), Vector2(.04, .072), Vector2(.0, .056), Vector2(-.008, .104), Vector2(-.032, .04)], .011, B, k.col("tide3"))
 		k.xf = Transform3D.IDENTITY
 	# crescent staff
 	_weapon_space(k)
-	k.loft([Vector3(0, -.62, 0), Vector3(0, -.58, 0), Vector3(0, .5, 0)], [.004, .016, .016], [k.col("brass1"), k.col("wood2")], 6)
-	k.loft([Vector3(0, .46, 0), Vector3(0, .52, 0), Vector3(0, .55, 0)], [.018, .034, .014], k.col("brass1"), 6)
+	k.loft([Vector3(0, -.62, 0), Vector3(0, -.58, 0), Vector3(0, .5, 0)], [.004, .015, .015], [br, k.col("wood2")], 6)
+	k.loft([Vector3(0, .46, 0), Vector3(0, .52, 0), Vector3(0, .55, 0)], [.017, .032, .013], br, 6)
 	var cres := []
 	for j in 9:
 		var t := lerpf(-2.35, 2.35, j / 8.0)
@@ -204,68 +342,50 @@ static func nerin() -> MeshKit:
 	for j in range(8, -1, -1):
 		var t := lerpf(-2.35, 2.35, j / 8.0)
 		cres.append(Vector2(sin(t) * .108, .705 - cos(t) * (.095 + .015 * absf(sin(t)))))
-	k.plate(cres, .03, k.col("brass1"), k.col("brass2"))
+	k.plate(cres, .028, br, k.col("brass2"))
 	k.glow = 1
-	k.ball(Vector3(0, .7, 0), Vector3(.062, .062, .062), 0, 8, 6, false, func(d: Vector3) -> int: return Pal.i("tide%d" % int(posmod(d.y * 4.0 + d.x * 2.0, 8.0))))
+	k.ball(Vector3(0, .7, 0), Vector3(.06, .06, .06), 0, 8, 6, false, func(v: Vector3) -> int: return Pal.i("tide%d" % int(posmod(v.y * 4.0 + v.x * 2.0, 8.0))))
 	return k
 
 static func vesk() -> MeshKit:
 	var k := MeshKit.new()
-	var A := k.col("vesk_a"); var B := k.col("vesk_b"); var C := k.col("vesk_c")
-	_hero_base(k, {skin = "skin2", a = "vesk_a", b = "vesk_b", c = "vesk_c", eye = "eye_v", hair0 = "vesk_hair0", brow = .26, robe = false,
-		chest_i = A, sleeve_i = B, fore_i = k.col("skin2"), cuff_i = k.col("vesk_hair0"), hand_i = k.col("vesk_hair0"), leg_i = k.col("vesk_hair0"), boot_i = A, trim_i = C})
+	var A := k.col("vesk_a"); var B := k.col("vesk_b"); var C := k.col("vesk_c"); var skin := k.col("skin2"); var D := k.col("vesk_hair0")
+	var d := _dims(1)
+	var sw: float = d.sw; var ch: Vector2 = d.ch; var wa: Vector2 = d.wa; var hp: Vector2 = d.hp
+	_body(k, {build = 1, skin = skin, hip_i = D, torso_i = A, collar_i = B, sleeve_i = skin, fore_i = D, hand_i = D, thigh_i = D, shin_i = D, boot_i = A, boot_top = .4, trim_i = C})
+	_head(k, {skin = skin, eye = k.col("eye_v"), eye2 = k.col("eye_v2"), brow = D, tilt = .005, blush = false})
+	hair(k, 2, k.col("vesk_hair1"), D)
+	k.bone = Rig.HEAD
+	for sx in [1.0, -1.0]: # horns
+		k.loft([P(.6 * sx, .95, .1), P(.95 * sx, 1.45, -.05), P(1.15 * sx, 2.1, .05), P(1.05 * sx, 2.6, .3)], [.02, .019, .012, .001], [C, C, k.col("brass2")], 6, false)
+	# sash, high collar, waist cloth
 	k.bone = Rig.CHEST
-	# crossed sash and high collar
-	k.box(Vector3(0, .9, .1), Vector3(.035, .3, .014), C, Vector3(-.03, 0, .72))
-	k.box(Vector3(0, .9, -.1), Vector3(.035, .3, .014), C, Vector3(.03, 0, .72))
-	k.loft([Vector3(0, 1.05, -.01), Vector3(0, 1.1, -.015), Vector3(0, 1.17, -.03)], [Vector2(.1, .085), Vector2(.088, .085), Vector2(.11, .105)], B, 10, false)
+	k.box(Vector3(0, 1.17, ch.y + .004), Vector3(.03, .3, .012), C, Vector3(-.03, 0, .72))
+	k.box(Vector3(0, 1.17, -(ch.y + .002)), Vector3(.03, .3, .012), C, Vector3(.03, 0, .72))
+	k.loft([Vector3(0, 1.34, -.006), Vector3(0, 1.385, -.01), Vector3(0, 1.43, -.022)], [Vector2(.07, .062), Vector2(.058, .056), Vector2(.07, .068)], B, 10, false)
+	_skirt(k, [[1.03, wa.x * 1.06, wa.y * 1.1], [.95, hp.x * 1.14, hp.y * 1.2], [.82, hp.x * 1.3, hp.y * 1.5], [.72, hp.x * 1.38, hp.y * 1.7], [.7, hp.x * 1.4, hp.y * 1.73]], [B, B, B, C], 12, .5, A)
 	k.bone = Rig.HIPS
-	# asymmetric waist cloth
-	for q in [[-.5, .5, .42, B], [2.2, 4.0, .3, A], [1.0, 2.0, .5, B], [4.3, 5.3, .5, B]]:
-		for j in 3:
-			var t0: float = lerpf(q[0], q[1], j / 3.0); var t1: float = lerpf(q[0], q[1], (j + 1) / 3.0)
-			var p0 := Vector3(sin(t0), 0, cos(t0)); var p1 := Vector3(sin(t1), 0, cos(t1))
-			var r0 := .128; var r1 := .195
-			var y1: float = q[2] + (.03 if j != 1 else -.02)
-			for s in [1.0, -1.0]:
-				k.quad(p0 * (r0 + .004 * s) + Vector3(0, .72, 0), p1 * (r0 + .004 * s) + Vector3(0, .72, 0), p1 * (r1 + .004 * s) + Vector3(0, y1, 0), p0 * (r1 + .004 * s) + Vector3(0, y1, 0), (p0 + p1) * s, q[3])
-			k.quad(p0 * (r1 + .007) + Vector3(0, y1 + .03, 0), p1 * (r1 + .007) + Vector3(0, y1 + .03, 0), p1 * (r1 + .009) + Vector3(0, y1, 0), p0 * (r1 + .009) + Vector3(0, y1, 0), p0 + p1, C)
+	k.loft([Vector3(0, .995, 0), Vector3(0, 1.045, 0)], [wa * 1.13 + Vector2(.004, .004), wa * 1.11 + Vector2(.004, .004)], C, 12)
 	k.glow = 1
 	for sx in [1.0, -1.0]:
 		k.bone = Rig.ARM_L if sx > 0 else Rig.ARM_R
-		k.box(Vector3(.218 * sx, .97, 0), Vector3(.008, .1, .02), k.col("storm2"))
+		k.loft([Vector3((sw + .024) * sx, 1.19, 0), Vector3((sw + .026) * sx, 1.17, 0)], [.046, .046], k.col("storm2"), 8)
 		k.bone = Rig.SHIN_L if sx > 0 else Rig.SHIN_R
-		k.box(Vector3(.082 * sx, .22, .056), Vector3(.018, .1, .01), k.col("storm3"))
+		k.box(Vector3(.078 * sx, .3, .05), Vector3(.016, .12, .01), k.col("storm3"))
 	k.glow = 0
 	# short cape on one shoulder
 	k.bone = Rig.CAPE; k.bone2 = Rig.CAPE2
-	k.loft([Vector3(.07, 1.06, -.09), Vector3(.08, .95, -.145), Vector3(.085, .8, -.175), Vector3(.09, .62, -.2), Vector3(.09, .56, -.205)], [Vector2(.09, .02), Vector2(.12, .014), Vector2(.135, .012), Vector2(.15, .01), Vector2(.15, .008)], [B, B, B, C], 8, false, true, [0, 0, .5, 1, 1])
+	k.loft([Vector3(.07, 1.34, -.075), Vector3(.085, 1.22, -.125), Vector3(.092, 1.05, -.155), Vector3(.098, .86, -.175), Vector3(.098, .8, -.18)], [Vector2(.085, .018), Vector2(.115, .013), Vector2(.13, .011), Vector2(.145, .01), Vector2(.145, .008)], [B, B, B, C], 8, false, true, [0, 0, .5, 1, 1])
 	k.bone2 = -1
-	# hair: swept fringe and high tail with a glowing tip
-	var h0 := k.col("vesk_hair0"); var h1 := k.col("vesk_hair1")
-	_shell(k, h1, h0, .3, -.45)
-	k.bone = Rig.HEAD
-	for q in [[-.12, .17, -.15], [-.06, .14, -.1], [.0, .13, -.04], [.06, .2, .04], [.11, .27, .1], [.14, .34, .14]]:
-		_spike(k, Vector3(-.05, 1.495, .07), Vector3(q[0], 1.45, .165 - absf(q[0]) * .2), Vector3(q[2] * 1.25, 1.49 - q[1], .195 - absf(q[2]) * .4), .05, h1)
-	for sx in [1.0, -1.0]:
-		_spike(k, Vector3(.16 * sx, 1.42, .03), Vector3(.198 * sx, 1.32, .04), Vector3(.18 * sx, 1.16, .05), .04, h0)
-		k.loft([Vector3(.11 * sx, 1.46, -.02), Vector3(.17 * sx, 1.54, -.04), Vector3(.2 * sx, 1.63, -.02), Vector3(.19 * sx, 1.7, .02)], [.026, .024, .015, .001], [C, C, k.col("brass2")], 6, false)
-	k.bone = Rig.TAIL
-	k.loft([Vector3(0, 1.43, -.16), Vector3(0, 1.45, -.21)], [.05, .055], C, 8)
-	k.loft([Vector3(0, 1.44, -.19), Vector3(0, 1.49, -.27), Vector3(0, 1.43, -.36), Vector3(0, 1.26, -.41), Vector3(0, 1.06, -.4)], [.045, .075, .085, .07, .045], h1, 8)
-	k.glow = .8
-	k.loft([Vector3(0, 1.06, -.4), Vector3(0, .98, -.385), Vector3(0, .86, -.34)], [.045, .042, .001], [k.col("storm1"), k.col("storm3")], 8)
-	k.glow = 0
 	# spear
 	_weapon_space(k)
-	k.loft([Vector3(0, -.75, 0), Vector3(0, -.68, 0), Vector3(0, .62, 0)], [.003, .015, .015], [k.col("brass1"), k.col("vesk_hair0")], 6)
-	k.loft([Vector3(0, .55, 0), Vector3(0, .61, 0), Vector3(0, .65, 0)], [.016, .032, .02], k.col("brass1"), 6)
-	k.blade(Vector3(0, .63, 0), .4, .1, .03, k.col("vesk_b"), k.col("metal2"), .5)
+	k.loft([Vector3(0, -.75, 0), Vector3(0, -.68, 0), Vector3(0, .62, 0)], [.003, .014, .014], [k.col("brass1"), D], 6)
+	k.loft([Vector3(0, .55, 0), Vector3(0, .61, 0), Vector3(0, .65, 0)], [.015, .03, .019], k.col("brass1"), 6)
+	k.blade(Vector3(0, .63, 0), .4, .1, .028, B, k.col("metal2"), .5)
 	for sx in [1.0, -1.0]:
-		k.plate([Vector2(.02 * sx, .66), Vector2(.1 * sx, .7), Vector2(.12 * sx, .82), Vector2(.075 * sx, .74), Vector2(.02 * sx, .72)], .02, k.col("metal2"), k.col("brass1"))
+		k.plate([Vector2(.02 * sx, .66), Vector2(.1 * sx, .7), Vector2(.12 * sx, .82), Vector2(.075 * sx, .74), Vector2(.02 * sx, .72)], .018, k.col("metal2"), k.col("brass1"))
 	k.glow = 1
-	for j in 5:
-		k.box(Vector3(0, .69 + j * .055, 0), Vector3(.02, .045, .034), k.col("storm%d" % j))
+	for j in 5: k.box(Vector3(0, .69 + j * .055, 0), Vector3(.018, .045, .032), k.col("storm%d" % j))
 	return k
 
 static func glider() -> MeshKit:
@@ -363,10 +483,10 @@ static func oak(seed_: int, leaves: Array, trunk := ["bark0", "bark1"], glow := 
 	k.ao = Vector3(1.6, 3.6, .62)
 	k.glow = glow
 	var f := func(d: Vector3) -> int: return Pal.i(leaves[0 if d.y < -.15 else (1 if d.y < .55 else 2)])
-	k.ball(bend + Vector3(0, 3.0, 0), Vector3(1.25, .95, 1.2), 0, 9, 6, false, f, .13)
+	k.ball(bend + Vector3(0, 3.0, 0), Vector3(1.25, .95, 1.2), 0, 9, 6, true, f, .13)
 	for j in 3:
 		var t := TAU * j / 3.0 + r.randf() * .9
-		k.ball(bend + Vector3(sin(t) * .85, 2.45 + r.randf() * .7, cos(t) * .85), Vector3(.8, .62, .8), 0, 8, 5, false, f, .12)
+		k.ball(bend + Vector3(sin(t) * .85, 2.45 + r.randf() * .7, cos(t) * .85), Vector3(.8, .62, .8), 0, 8, 5, true, f, .12)
 	return k
 
 static func pine(seed_: int) -> MeshKit:
@@ -393,8 +513,8 @@ static func bush() -> MeshKit:
 	var k := MeshKit.new()
 	k.sway = .2; k.sway_y1 = .8; k.ao = Vector3(0, .5, .6)
 	var f := func(d: Vector3) -> int: return Pal.i("leaf0" if d.y < 0 else ("leaf1" if d.y < .6 else "leaf2"))
-	k.ball(Vector3(0, .32, 0), Vector3(.55, .42, .5), 0, 7, 4, false, f, .15)
-	k.ball(Vector3(.42, .22, .15), Vector3(.36, .3, .36), 0, 6, 4, false, f, .15)
+	k.ball(Vector3(0, .32, 0), Vector3(.55, .42, .5), 0, 7, 4, true, f, .15)
+	k.ball(Vector3(.42, .22, .15), Vector3(.36, .3, .36), 0, 6, 4, true, f, .15)
 	k.glow = .2
 	for q in [[.1, .72, .1], [-.3, .52, .3], [.5, .5, .3], [.2, .5, .46]]:
 		k.ball(Vector3(q[0], q[1], q[2]), Vector3(.05, .05, .05), k.col("petal0"), 5, 3, false)
@@ -570,7 +690,7 @@ static func bridge(length: float) -> MeshKit:
 static func cloud(seed_: int) -> MeshKit:
 	var k := MeshKit.new()
 	var r := RandomNumberGenerator.new(); r.seed = seed_
-	for j in 6: k.ball(Vector3(j * 3.0 - 7.5, r.randf() * 1.2, r.randf_range(-1.5, 1.5)), Vector3(3.4, 1.4 + r.randf(), 2.6), k.col("cloud0"), 8, 4, false)
+	for j in 6: k.ball(Vector3(j * 3.0 - 7.5, r.randf() * 1.2, r.randf_range(-1.5, 1.5)), Vector3(3.4, 1.4 + r.randf(), 2.6), k.col("cloud0"), 8, 4, true)
 	return k
 
 # ---------------------------------------------------------------- effects (UV drives the fx shader)

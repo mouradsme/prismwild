@@ -1,9 +1,10 @@
 class_name Heroes
-## Party data. Names are placeholders until the story is written.
+## Party data. The first hero is the player's own: its look and name come from Game.avatar.
+## Companion names are placeholders until the story is written.
 
 const LIST := [
 	{
-		id = "rook", name = "Rook", element = Elements.EMBER, color = Color("ff8a45"), hp = 620.0, atk = 46.0, ranged = false,
+		id = "mc", name = "Hero", element = Elements.EMBER, color = Color("ff8a45"), hp = 620.0, atk = 46.0, ranged = false,
 		combo = [["slash_r", .42, .16, .95], ["slash_l", .42, .16, 1.0], ["overhead", .62, .28, 1.6]], reach = 2.7,
 		skill = "Cinder Arc", skill_cd = 6.0, burst = "Kiln Breaker", burst_cost = 60.0,
 	},
@@ -18,6 +19,9 @@ const LIST := [
 		skill = "Skylance", skill_cd = 7.0, burst = "Thunderhead", burst_cost = 60.0,
 	},
 ]
+
+static func label(def: Dictionary) -> String:
+	return Game.avatar.name if def.id == "mc" else def.name
 
 static func xp_needed(level: int) -> int:
 	return 60 + 45 * (level - 1)

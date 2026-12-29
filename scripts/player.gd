@@ -74,6 +74,7 @@ func setup(w: Node) -> void:
 
 func hero() -> Dictionary: return party[active]
 func puppet() -> Puppet: return _puppets[active]
+func refresh_avatar() -> void: _puppets[0].set_avatar(Game.avatar)
 func max_hp(k := -1) -> float: return party[active if k < 0 else k].def.hp * Heroes.scale(level)
 func attack_power() -> float: return hero().def.atk * Heroes.scale(level)
 func is_down() -> bool: return hero().hp <= 0
@@ -117,7 +118,7 @@ func press_skill() -> void:
 	_face_target(9.0)
 	var fw := forward(); var o := global_position + Vector3(0, .8, 0); var a := attack_power()
 	match h.def.id:
-		"rook":
+		"mc":
 			puppet().play("slash_r", .5); _lock(.4)
 			Fx.spawn("arc", "flame", o, 1.4, 4.6, .45, yaw)
 			Fx.spawn("arc", "flame", o + Vector3(0, .35, 0), .8, 3.6, .5, yaw, .15)
@@ -149,7 +150,7 @@ func press_burst() -> void:
 	var a := attack_power()
 	Fx.bump(.5)
 	match h.def.id:
-		"rook":
+		"mc":
 			puppet().play("overhead", .8); _lock(.6)
 			var at := global_position + forward() * 2.0
 			for r in [3.0, 5.0, 7.0]: Fx.spawn("ring", "flame", at + Vector3(0, .2, 0), .3, r, .5 + r * .06)

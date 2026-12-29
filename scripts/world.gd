@@ -60,6 +60,7 @@ func _ready() -> void:
 	_apply_quality()
 	player.teleport(ground(Layout.SPAWN, .1))
 	var ui := CanvasLayer.new(); add_child(ui)
+	Avatar.apply(Game.avatar)
 	hud = Hud.new(); hud.world = self; ui.add_child(hud)
 	_warm_up()
 	get_tree().set_auto_accept_quit(false)
@@ -91,7 +92,7 @@ func _warm_up() -> void:
 	var mats := ["fx_flame", "orb_flame", "flash", "blob", "updraft"]
 	for m in mats:
 		var mi := MeshInstance3D.new(); mi.mesh = load("res://assets/models/fx_ring.res"); mi.material_override = load("res://assets/materials/%s.tres" % m); box.add_child(mi)
-	for id in ["rook", "husk", "puffling", "wisp", "glider", "shard", "fx_arc", "fx_bolt", "fx_burst", "fx_disc", "fx_column", "orb"]:
+	for id in ["mc_body_a", "mc_hair_0", "husk", "puffling", "wisp", "glider", "shard", "fx_arc", "fx_bolt", "fx_burst", "fx_disc", "fx_column", "orb"]:
 		var mi := MeshInstance3D.new(); mi.mesh = load("res://assets/models/%s.res" % id); box.add_child(mi)
 	var pu := Puppet.new(); box.add_child(pu); pu.setup("vesk")
 	var hu := MeshInstance3D.new(); hu.mesh = load("res://assets/models/husk.res"); hu.material_override = load("res://assets/materials/flash.tres")
@@ -146,6 +147,9 @@ func _spawn_pickups() -> void:
 
 func start(fresh: bool) -> void:
 	if not fresh: _load_game()
+	Avatar.apply(Game.avatar)
+	player.refresh_avatar()
+	if hud: hud.refresh_portrait()
 	playing = true
 	cam_yaw = wrapf(player.yaw + PI, -PI, PI)
 	_pivot = player.global_position + Vector3(0, 1.4, 0)
@@ -323,11 +327,12 @@ func save() -> void:
 	Game.write_save({v = 1, level = player.level, xp = player.xp, hp = player.party.map(func(p): return p.hp), active = player.active,
 		pos = [player._safe.x, player._safe.y, player._safe.z], hour = Palette.hour, wp = last_wp,
 		shards = shards.map(func(s): return s.taken), chests = chests.map(func(c): return c.opened),
-		camps = camps.map(func(c): return c.cleared), waypoints = waypoints.map(func(w): return w.on)})
+		camps = camps.map(func(c): return c.cleared), waypoints = waypoints.map(func(w): return w.on), avatar = Game.avatar})
 
 func _load_game() -> void:
 	var d := Game.read_save()
 	if d.is_empty(): return
+	Game.avatar = Avatar.clean(d.get("avatar"))
 	player.level = maxi(1, int(d.get("level", 1))); player.xp = int(d.get("xp", 0))
 	var flags := func(key: String, list: Array, field: String) -> void:
 		var a: Array = d.get(key, [])

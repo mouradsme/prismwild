@@ -34,6 +34,11 @@ const FIXED := [
 	["wisp0", "2c2748"], ["wisp1", "463c6e"], ["cloth0", "a83f48"], ["cloth1", "c95b55"],
 	["cloud0", "e8eef7"], ["cloud1", "ffffff"], ["hit", "ffffff"],
 	["water_deep", "1f6d9c"], ["lava_crust", "3a1a1c"],
+	# main character: rewritten at run time from the player's choices
+	["mc_skin", "f6c9a4"], ["mc_hair0", "7d2430"], ["mc_hair1", "b5373a"], ["mc_eye", "e07a2e"], ["mc_eye2", "f4b98a"],
+	["mc_a", "33303f"], ["mc_a2", "7a7688"], ["mc_b", "c9453b"],
+	["eye_n2", "9fd4f5"], ["eye_v2", "dcc0ff"], ["lip", "c2675f"],
+	["grass3", "a5d968"], ["gold3", "f2d27a"], ["teal3", "8fd3b0"], ["dusk3", "a99bdc"],
 ]
 
 ## name: [first index, steps per second, colours]
@@ -59,8 +64,8 @@ const DAY := [
 	[0.0, "7f93d6", "3a4180", "2c3a73", ["0d1238","16205a","22307a","33468f","4a63a6"]],
 	[5.0, "8d93d0", "454284", "4a4a86", ["161a4c","2a2e70","50488e","8a629c","c4839c"]],
 	[6.8, "ffd0a0", "8a719f", "e9b6a6", ["3a62ad","6f86c4","b79ac2","f0b3a4","ffd9a8"]],
-	[9.5, "fff3d8", "8a93bd", "bfe0ec", ["2f7fd0","4f9ee0","7cbdea","a9d8f0","d6f0f2"]],
-	[15.0, "fff0cf", "8b92ba", "c2e1e8", ["2c79cb","4c99dc","7cbae6","aed8ea","def0e6"]],
+	[9.5, "fff3d8", "8a93bd", "bfe0ec", ["1f6fd6","3f92ea","6fb8f2","a4d8f6","d6f0f2"]],
+	[15.0, "fff0cf", "8b92ba", "c2e1e8", ["1e6bd0","3e8ee6","70b6ee","a8d6f0","def0e6"]],
 	[18.2, "ffbf80", "866a9c", "f0ab8c", ["34509c","6d64ac","bd78a4","f59a80","ffcf8a"]],
 	[20.0, "a69ada", "4c4688", "5a4f90", ["1a2058","2f3278","554c96","8b67a2","c0829c"]],
 	[24.0, "7f93d6", "3a4180", "2c3a73", ["0d1238","16205a","22307a","33468f","4a63a6"]],

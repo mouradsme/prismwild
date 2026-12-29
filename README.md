@@ -17,12 +17,20 @@ Open the folder in Godot and press F5, or use `build/windows/Prismwild.exe` or `
 | Use | F | LB | Prompt |
 | Map, pause | M, Esc | Back, Start | Minimap, pause |
 
+A new journey starts by creating your own hero: name, build, hairstyle and the colours of skin, hair, eyes and outfit.
+Your hero leads the party (sword, Ember); Nerin and Vesk are companions.
+
 Walk into any steep surface to climb. Climbing, gliding, sprinting, dashing and swimming share one stamina pool.
 
 ## Elements
 Skills leave Ember, Tide or Storm on an enemy; a second element reacts with it.
 Ember + Tide is **Steamburst** (one much harder hit), Ember + Storm is **Overblast** (area damage and knockback),
 Tide + Storm is **Chainshock** (jumps between enemies and stuns).
+
+## Anime look
+Every palette colour has its own shadow tone (third row of the palette texture), shifted toward violet and not just darkened.
+Shading is two flat tones with a hard edge; characters add a light band across the hair, a rim of light, faces that stay lit and coloured ink outlines.
+The hero's colour choices rewrite eight palette entries, so one body mesh per build and one mesh per hairstyle serve every combination.
 
 ## Colour cycling
 Models store a palette index per vertex, not a colour. `scripts/palette.gd` rewrites a 256-colour palette 20 times a second.

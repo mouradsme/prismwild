@@ -26,7 +26,9 @@ var _last_hp := 1.0
 var _map: Texture2D
 var _portraits := []
 var _menu: Control
-var _screen := "title" # title, play, pause, settings, map
+var _screen := "title" # title, create, play, pause, settings, map
+var _draft := {}       # the hero being put together on the creation screen
+var _preview: Puppet
 var _back_to := "title"
 var _big_map := false
 var _hint_t := 14.0
@@ -176,6 +178,7 @@ func back() -> void:
 		"play": _show("pause")
 		"pause", "map": _show("play")
 		"settings": _show(_back_to)
+		"create": Avatar.apply(Game.avatar); _show("title")
 		"title": if OS.has_feature("mobile"): get_tree().quit()
 
 # ------------------------------------------------------------ menus
@@ -189,6 +192,7 @@ func _show(s: String) -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED if s == "play" and not _touch() and DisplayServer.get_name() != "headless" and not world.get("autopilot") else Input.MOUSE_MODE_VISIBLE
 	match s:
 		"title": _title_menu()
+		"create": _draft = Game.avatar.duplicate(); _create_menu()
 		"pause": _pause_menu()
 		"settings": _settings_menu()
 
@@ -244,12 +248,103 @@ func _title_menu() -> void:
 		nb = _btn(v, "New journey", func(): pass)
 		var armed := [false]
 		nb.pressed.connect(func():
-			if armed[0]: world.start(true); _show("play")
+			if armed[0]: _show("create")
 			else: armed[0] = true; nb.text = "Replace saved journey?")
-	else: first = _btn(v, "Begin", func(): world.start(true); _show("play"))
+	else: first = _btn(v, "Begin", func(): _show("create"))
 	_btn(v, "Settings", func(): _show("settings"))
 	if not OS.has_feature("mobile"): _btn(v, "Quit", func(): get_tree().quit())
 	first.grab_focus()
+
+# The hero stands in a small view of their own on the left; every choice shows at once
+# because colours are palette entries and only build and hairstyle swap a mesh.
+func _create_menu() -> void:
+	_menu = Control.new(); _menu.set_anchors_and_offsets_preset(PRESET_FULL_RECT); _menu.theme = _make_theme(); add_child(_menu)
+	Avatar.apply(_draft)
+	var svc := SubViewportContainer.new(); svc.stretch = true; _menu.add_child(svc)
+	svc.anchor_right = .43; svc.anchor_bottom = 1; svc.offset_left = _insets().x
+	var vp := SubViewport.new(); vp.own_world_3d = true; vp.transparent_bg = true; vp.msaa_3d = Viewport.MSAA_2X; svc.add_child(vp)
+	_preview = Puppet.new(); vp.add_child(_preview); _preview.setup("mc"); _preview.set_avatar(_draft); _preview.rotation.y = .35
+	var c := Camera3D.new(); c.fov = 30; vp.add_child(c); c.look_at_from_position(Vector3(0, 1.0, 3.9), Vector3(0, .86, 0))
+	svc.gui_input.connect(func(e: InputEvent) -> void:
+		if e is InputEventMouseMotion and e.button_mask & MOUSE_BUTTON_MASK_LEFT: _preview.rotation.y += e.relative.x * .012)
+	var hint := Label.new(); hint.text = "Drag to turn"; hint.modulate.a = .7; hint.add_theme_font_size_override("font_size", 16); _menu.add_child(hint)
+	hint.anchor_top = 1; hint.anchor_bottom = 1; hint.anchor_right = .43; hint.offset_top = -44; hint.offset_bottom = -16; hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var pc := PanelContainer.new(); _menu.add_child(pc)
+	pc.anchor_left = .43; pc.anchor_right = 1; pc.anchor_bottom = 1; pc.offset_top = 18; pc.offset_bottom = -18; pc.offset_right = -18 - _insets().y
+	var v := VBoxContainer.new(); v.add_theme_constant_override("separation", 5); pc.add_child(v)
+	var l := Label.new(); l.text = "Create your hero"; l.add_theme_font_override("font", bold); l.add_theme_font_size_override("font_size", 30); v.add_child(l)
+	var name := LineEdit.new(); name.text = _draft.name; name.max_length = 12; name.placeholder_text = "Name"; name.custom_minimum_size.y = 46
+	name.text_changed.connect(func(t: String) -> void: _draft.name = t)
+	_row(v, "Name", name)
+	_stepper(v, "Build", Avatar.BUILDS, "build")
+	_stepper(v, "Hairstyle", Avatar.HAIRS, "hair")
+	_swatches(v, "Skin", Avatar.SKIN, "skin")
+	_swatches(v, "Hair colour", Avatar.HAIR, "hair_col")
+	_swatches(v, "Eyes", Avatar.EYES, "eyes")
+	_swatches(v, "Outfit", Avatar.OUTFIT.map(func(o): return o[0]), "outfit", Avatar.OUTFIT.map(func(o): return o[1]))
+	var sp := Control.new(); sp.size_flags_vertical = SIZE_EXPAND_FILL; v.add_child(sp)
+	var h := HBoxContainer.new(); h.add_theme_constant_override("separation", 10); v.add_child(h)
+	_btn(h, "Back", back)
+	_btn(h, "Surprise me", func() -> void:
+		var n: String = _draft.name
+		_draft = Avatar.random(); _draft.name = n
+		_menu.queue_free(); _menu = null; _create_menu())
+	var go := _btn(h, "Start journey", _create_done); go.size_flags_horizontal = SIZE_EXPAND_FILL
+	go.grab_focus()
+
+func _set_part(key: String, value: int) -> void:
+	_draft[key] = value
+	Avatar.apply(_draft)
+	if is_instance_valid(_preview): _preview.set_avatar(_draft)
+
+func _create_done() -> void:
+	Game.avatar = Avatar.clean(_draft)
+	world.start(true)
+	_show("play")
+
+func _stepper(v: Control, label: String, names: Array, key: String) -> void:
+	var h := HBoxContainer.new(); h.add_theme_constant_override("separation", 6)
+	var mid := Label.new(); mid.text = names[_draft[key]]; mid.size_flags_horizontal = SIZE_EXPAND_FILL; mid.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	for d in [-1, 1]:
+		var b := Button.new(); b.text = "<" if d < 0 else ">"; b.custom_minimum_size = Vector2(64, 46)
+		b.pressed.connect(func() -> void:
+			Sfx.play("ui", -6); _set_part(key, posmod(_draft[key] + d, names.size())); mid.text = names[_draft[key]])
+		h.add_child(b)
+		if d < 0: h.add_child(mid)
+	_row(v, label, h)
+
+func _swatches(v: Control, label: String, cols: Array, key: String, accents := []) -> void:
+	var h := HBoxContainer.new(); h.add_theme_constant_override("separation", 5)
+	var g := ButtonGroup.new()
+	for k in cols.size():
+		var b := Button.new(); b.toggle_mode = true; b.button_group = g; b.button_pressed = k == _draft[key]
+		b.custom_minimum_size = Vector2(36, 46); b.size_flags_horizontal = SIZE_EXPAND_FILL
+		for st in ["normal", "hover", "pressed", "focus"]:
+			var sb := StyleBoxFlat.new(); sb.bg_color = Color(cols[k]); sb.set_corner_radius_all(9)
+			sb.border_color = CREAM if st == "pressed" else Color(INK, .7); sb.set_border_width_all(4 if st == "pressed" else 2)
+			if accents.size() > k: # second colour of an outfit shown as a stripe
+				sb.border_color = CREAM if st == "pressed" else Color(accents[k]); sb.border_width_bottom = 12
+				if st == "pressed": sb.shadow_color = Color(accents[k]); sb.shadow_size = 3
+			if st == "focus": sb.draw_center = false; sb.border_color = Color(CREAM, .5)
+			b.add_theme_stylebox_override(st, sb)
+		b.pressed.connect(func() -> void: Sfx.play("ui", -6); _set_part(key, k))
+		h.add_child(b)
+	_row(v, label, h)
+
+## The party button for the player's hero is drawn from their own look.
+func refresh_portrait() -> void:
+	if DisplayServer.get_name() == "headless": return
+	var vp := SubViewport.new(); vp.size = Vector2i(192, 192); vp.own_world_3d = true; vp.msaa_3d = Viewport.MSAA_4X; vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS; add_child(vp)
+	var p := Puppet.new(); vp.add_child(p); p.setup("mc"); p.rotation.y = .3; p._blink = 3.0
+	var sky := MeshInstance3D.new(); sky.mesh = load("res://assets/models/sky.res"); sky.scale = Vector3.ONE * 90; sky.rotation.y = 1; vp.add_child(sky)
+	var c := Camera3D.new(); c.fov = 27; vp.add_child(c); c.look_at_from_position(Vector3(0.12, 1.5, 1.5), Vector3(0, 1.5, 0))
+	var hour := Palette.hour; var speed := Palette.day_speed
+	Palette.hour = 10.0; Palette.day_speed = 0; Palette.refresh()
+	for i in 3: await get_tree().process_frame
+	var img := vp.get_texture().get_image()
+	Palette.hour = hour; Palette.day_speed = speed; Palette.refresh()
+	if img and not img.is_empty(): _portraits[0] = ImageTexture.create_from_image(img)
+	vp.queue_free()
 
 func _pause_menu() -> void:
 	var v := _column(true, 340)
@@ -312,6 +407,7 @@ func _draw() -> void:
 		"title": _draw_title()
 		"play": _draw_play()
 		"map": _draw_map()
+		"create": draw_rect(Rect2(Vector2.ZERO, size), Color(INK, .45))
 		"pause", "settings":
 			if _back_to == "title" and _screen == "settings": draw_rect(Rect2(Vector2.ZERO, size), Color(INK, .35))
 			else: draw_rect(Rect2(Vector2.ZERO, size), Color(INK, .5))
@@ -411,7 +507,7 @@ func _draw_party(pl: Player) -> void:
 		draw_arc(c, r + 1, 0, TAU, 40, h.def.color if on else Color(CREAM, .35), 4 if on else 2, true)
 		if h.energy >= h.def.burst_cost: draw_arc(c, r + 6, 0, TAU, 40, Palette.color(Pal.CYCLES[Elements.FX[h.def.element]][0] + 2), 3, true)
 		if not on: _bar(Rect2(c.x - 26, c.y + r + 6, 52, 5), h.hp / pl.max_hp(k), Color("7fdc7a"))
-		_text(Vector2(c.x - r - 128, c.y + 1), h.def.name, 18, CREAM if on else Color(CREAM, .7), HORIZONTAL_ALIGNMENT_RIGHT, 120)
+		_text(Vector2(c.x - r - 128, c.y + 1), Heroes.label(h.def), 18, CREAM if on else Color(CREAM, .7), HORIZONTAL_ALIGNMENT_RIGHT, 120)
 		if not _touch(): _text(Vector2(c.x - r - 128, c.y + 19), str(k + 1), 14, BRASS, HORIZONTAL_ALIGNMENT_RIGHT, 120)
 
 func _draw_vitals(pl: Player) -> void:

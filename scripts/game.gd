@@ -11,6 +11,7 @@ const PRESETS := [
 ]
 
 var save_path := "user://save.json"
+var avatar := Avatar.default() # the player's own hero; stored in the save file
 var quality := 1
 var fps_cap := 60
 var adaptive := true
@@ -59,7 +60,7 @@ func apply() -> void:
 	Palette.cycling = cycling
 	Palette.fog_start = p.fog.x; Palette.fog_end = p.fog.y
 	Palette.refresh()
-	for m in [["surface", "surface"], ["terrain", "terrain"], ["foliage", "surface_double"], ["cloth", "surface_double"], ["character", "surface"]]:
+	for m in [["surface", "surface"], ["terrain", "terrain"], ["foliage", "surface_double"], ["cloth", "surface_double"]]:
 		var mat: ShaderMaterial = load("res://assets/materials/%s.tres" % m[0])
 		mat.shader = load("res://shaders/%s%s.gdshader" % [m[1], "_lit" if p.lit else ""])
 	load("res://assets/materials/character.tres").next_pass = load("res://assets/materials/outline.tres") if p.outline else null

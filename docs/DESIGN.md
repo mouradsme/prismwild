@@ -32,6 +32,7 @@ No phone has been tested yet, so phone performance is unknown.
 | `tools/bake.gd` | Builds models, terrain and scatter into `assets/` |
 | `scripts/player.gd` | Movement states, stamina, combat, party |
 | `scripts/puppet.gd` | Procedural animation of the hero skeleton |
+| `scripts/avatar.gd` | The player's own hero: options on offer, cleaning of saved values, palette entries |
 | `scripts/enemy.gd` | Enemy behaviour, aura and damage |
 | `scripts/elements.gd` | Element and reaction rules (pure logic, tested) |
 | `scripts/fx.gd` | Pooled effects and damage numbers |

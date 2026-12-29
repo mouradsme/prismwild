@@ -1,9 +1,10 @@
 class_name Puppet extends Node3D
-## One skinned mesh plus procedural animation. Poses are Euler angles per bone, blended each frame.
+## Skinned mesh (two for the player's own hero: body and hair) plus procedural animation. Poses are Euler angles per bone, blended each frame.
 
 
 var skel: Skeleton3D
 var mesh: MeshInstance3D
+var hair: MeshInstance3D # only on the player's own hero
 var state := "idle"      # idle, run, sprint, air, glide, climb, swim
 var speed := 0.0         # metres per second, drives the stride
 var move := Vector2.ZERO # climb direction
@@ -55,12 +56,11 @@ static var ACTIONS := {
 func setup(id: String) -> void:
 	skel = Rig.build(Rig.HERO)
 	add_child(skel)
-	mesh = MeshInstance3D.new()
-	mesh.mesh = load("res://assets/models/%s.res" % id)
-	mesh.skin = Rig.skin(Rig.HERO)
-	skel.add_child(mesh)
-	mesh.skeleton = NodePath("..")
-	mesh.custom_aabb = AABB(Vector3(-1.2, -.2, -1.2), Vector3(2.4, 2.6, 2.4))
+	mesh = _part()
+	if id == "mc":
+		hair = _part()
+		set_avatar(Game.avatar)
+	else: mesh.mesh = load("res://assets/models/%s.res" % id)
 	_glider = MeshInstance3D.new()
 	_glider.mesh = load("res://assets/models/glider.res")
 	_glider.position = Vector3(0, 1.35, -.12)
@@ -70,6 +70,20 @@ func setup(id: String) -> void:
 	_pose.resize(Rig.HERO.size())
 	_pose.fill(Vector3.ZERO)
 	_rest_hip = Rig.HERO[0][2]
+
+func _part() -> MeshInstance3D:
+	var m := MeshInstance3D.new()
+	m.skin = Rig.skin(Rig.HERO)
+	skel.add_child(m)
+	m.skeleton = NodePath("..")
+	m.custom_aabb = AABB(Vector3(-1.2, -.2, -1.2), Vector3(2.4, 2.6, 2.4))
+	return m
+
+## Colours come from the palette; only build and hairstyle need a different mesh.
+func set_avatar(a: Dictionary) -> void:
+	if hair == null: return
+	mesh.mesh = load("res://assets/models/mc_body_%s.res" % "ab"[a.build])
+	hair.mesh = load("res://assets/models/mc_hair_%d.res" % a.hair)
 
 func play(name: String, length: float) -> void:
 	action = name

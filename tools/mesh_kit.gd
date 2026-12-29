@@ -18,8 +18,10 @@ var sway_y0 := 0.0
 var sway_y1 := 1.0
 var ao := Vector3(0, 0, 1) # y0, y1, occlusion at y0 (1 at y1)
 var skinned := false
+var kind := 0.0       # characters: .25 skin, .5 hair, .75 flat face detail (stored in place of sway)
+var loft_ref := Vector3.BACK
 
-func _push(p: Vector3, nn: Vector3, idx: int, w2 := 0.0, t := Vector2.ZERO) -> void:
+func _push(p: Vector3, nn: Vector3, idx: int, w2 := 0.0, t := Vector2.ZERO, b2x := -1) -> void:
 	var q := xf * p
 	v.append(q)
 	n.append((xf.basis * nn).normalized())
@@ -29,20 +31,20 @@ func _push(p: Vector3, nn: Vector3, idx: int, w2 := 0.0, t := Vector2.ZERO) -> v
 	var s := 0.0
 	if sway > 0.0:
 		s = sway * clampf((q.y - sway_y0) / (sway_y1 - sway_y0), 0, 1)
-	c.append(Color(idx / 255.0, o, s, glow))
+	c.append(Color(idx / 255.0, o, s if kind == 0.0 else kind, glow))
 	uv.append(t)
-	var b2 := bone if bone2 < 0 else bone2
+	var b2 := b2x if b2x >= 0 else (bone if bone2 < 0 else bone2)
 	b.append_array([bone, b2, 0, 0])
 	w.append_array([1.0 - w2, w2, 0.0, 0.0])
 
 ## Triangle with per-vertex normals; winding is fixed to match the normals.
-func tri(p: Array, nn: Array, idx: Array, w2 := [0.0, 0.0, 0.0], t := [Vector2.ZERO, Vector2.ZERO, Vector2.ZERO]) -> void:
+func tri(p: Array, nn: Array, idx: Array, w2 := [0.0, 0.0, 0.0], t := [Vector2.ZERO, Vector2.ZERO, Vector2.ZERO], b2 := [-1, -1, -1]) -> void:
 	var o := [0, 1, 2]
 	var g: Vector3 = (p[2] - p[0]).cross(p[1] - p[0])
 	if g.length_squared() < 1e-14: return
 	if g.dot(nn[0] + nn[1] + nn[2]) < 0.0: o = [0, 2, 1]
 	if xf.basis.determinant() < 0.0: o = [o[0], o[2], o[1]]
-	for k in o: _push(p[k], nn[k], idx[k], w2[k], t[k])
+	for k in o: _push(p[k], nn[k], idx[k], w2[k], t[k], b2[k])
 
 func flat(a: Vector3, bb: Vector3, cc: Vector3, out: Vector3, idx: int) -> void:
 	var g := (cc - a).cross(bb - a).normalized()
@@ -88,7 +90,7 @@ func ball(center: Vector3, r: Vector3, idx: int, seg := 10, rings := 7, smooth :
 func loft(points: Array, radii: Array, idx, sides := 8, smooth := true, caps := true, weights := [], twist := 0.0) -> void:
 	var cnt := points.size()
 	var g := []
-	var ref := Vector3.BACK
+	var ref := loft_ref
 	for i in cnt:
 		var dir: Vector3 = (points[mini(i + 1, cnt - 1)] - points[maxi(i - 1, 0)]).normalized()
 		var side := ref.cross(dir)

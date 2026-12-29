@@ -24,8 +24,11 @@ void fragment() {
 	if (d.y > 0.02) {
 		vec2 p = d.xz / (d.y + 0.25);
 		float n = texture(noise, p * 0.13 + vec2(TIME * 0.0012, 0.0)).r + 0.35 * texture(noise, p * 0.41).r;
-		float cloud = smoothstep(0.74, 0.8, n) * smoothstep(0.02, 0.2, d.y);
-		c = mix(c, mix(pal_at(250), v_sun, 0.55 + 0.45 * smoothstep(0.8, 0.95, n)), cloud * 0.8);
+		// drawn clouds: a crisp edge, a bright top and one cool shadow tone underneath
+		float cloud = smoothstep(0.72, 0.735, n) * smoothstep(0.02, 0.16, d.y);
+		float top = smoothstep(0.80, 0.815, n + d.y * 0.05);
+		vec3 shade = mix(pal_at(249), pal_at(250), 0.55);
+		c = mix(c, mix(shade, mix(v_sun, vec3(1.0), 0.5), 0.35 + 0.65 * top), cloud * (0.93 - 0.3 * v_night));
 		// Night: aurora bands read a cycling range.
 		if (v_night > 0.01) {
 			float a = texture(noise, vec2(p.x * 0.09, 0.4 + p.y * 0.03)).r;

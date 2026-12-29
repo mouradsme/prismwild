@@ -37,12 +37,12 @@ func _materials() -> void:
 	img.convert(Image.FORMAT_L8)
 	img.generate_mipmaps()
 	var noise := _save(ImageTexture.create_from_image(img), "res://assets/noise.res")
-	_mat("surface", "surface", {pal = pal, ramp = Vector2(-0.15, 0.55)})
+	_mat("surface", "surface", {pal = pal, ramp = Vector2(-0.02, 0.1)})
 	_mat("terrain", "terrain", {pal = pal, noise = noise, ramp = Vector2(-0.2, 0.8)})
-	_mat("foliage", "surface_double", {pal = pal, ramp = Vector2(-0.2, 0.8), up_normal = 1.0})
+	_mat("foliage", "surface_double", {pal = pal, ramp = Vector2(-0.05, 0.06), up_normal = 0.35})
 	_mat("cloth", "surface_double", {pal = pal, ramp = Vector2(-0.15, 0.45)})
 	var outline := _mat("outline", "outline", {pal = pal})
-	var ch := _mat("character", "surface", {pal = pal, ramp = Vector2(-0.02, 0.14)})
+	var ch := _mat("character", "character", {pal = pal, ramp = Vector2(0.0, 0.05)})
 	ch.next_pass = outline
 	_save(ch, "res://assets/materials/character.tres")
 	_mat("water", "water", {pal = pal, noise = noise})
@@ -61,7 +61,9 @@ func _m(name: String, k: MeshKit, mat := "surface") -> ArrayMesh:
 	return k.mesh(mats[mat], M + name + ".res")
 
 func _models() -> void:
-	_m("rook", Models.rook(), "character"); _m("nerin", Models.nerin(), "character"); _m("vesk", Models.vesk(), "character")
+	_m("nerin", Models.nerin(), "character"); _m("vesk", Models.vesk(), "character")
+	for b in 2: _m("mc_body_%s" % "ab"[b], Models.mc_body(b), "character")
+	for h in Avatar.HAIRS.size(): _m("mc_hair_%d" % h, Models.mc_hair(h), "character")
 	_m("puffling", Models.puffling(), "character"); _m("husk", Models.husk(), "character"); _m("wisp", Models.wisp(), "character")
 	_m("glider", Models.glider(), "surface")
 	_m("oak0", Models.oak(1, ["leaf0", "leaf1", "leaf2"])); _m("oak1", Models.oak(2, ["leaf0", "leaf1", "leaf2"]))

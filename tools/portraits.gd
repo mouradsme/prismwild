@@ -2,8 +2,9 @@ extends Node3D
 ## Renders hero portraits and the app icon from the baked models.
 func _ready() -> void:
 	Palette.hour = 10.0; Palette.day_speed = 0; Palette.refresh()
-	for id in ["rook", "nerin", "vesk"]: await _shot([id], "portrait_" + id, 256, Vector3(0.12, 1.3, 1.5), Vector3(0, 1.28, 0), 27)
-	await _shot(["nerin", "rook", "vesk"], "icon", 512, Vector3(0, 1.32, 2.1), Vector3(0, 1.22, 0), 34)
+	Avatar.apply(Game.avatar)
+	for id in ["mc", "nerin", "vesk"]: await _shot([id], "portrait_" + id, 256, Vector3(0.12, 1.5, 1.5), Vector3(0, 1.5, 0), 27)
+	await _shot(["nerin", "mc", "vesk"], "icon", 512, Vector3(0, 1.5, 2.2), Vector3(0, 1.42, 0), 34)
 	get_tree().quit()
 func _shot(ids: Array, file: String, px: int, from: Vector3, at: Vector3, fov: float) -> void:
 	var vp := SubViewport.new(); vp.size = Vector2i(px, px); vp.own_world_3d = true; vp.msaa_3d = Viewport.MSAA_4X; vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS; add_child(vp)

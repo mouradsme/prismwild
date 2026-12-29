@@ -15,7 +15,7 @@ func _ready() -> void:
 	seed(5)
 	await _boot()
 	var only := OS.get_cmdline_user_args()
-	for m in ["rules", "climb", "glide", "swim", "fight", "party", "hazard", "loot", "touch", "paths", "save"]:
+	for m in ["rules", "climb", "glide", "swim", "fight", "party", "hazard", "loot", "touch", "paths", "create", "save"]:
 		if only.is_empty() or m in only: await call("t_" + m)
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(Game.save_path))
 	print("RESULT %d checks, %d failed" % [checks, fails])
@@ -194,12 +194,33 @@ func t_paths() -> void:
 		pl.in_move = Vector2.ZERO
 		ok(stuck == "", "path %d can be walked" % i, stuck)
 
+func t_create() -> void:
+	var h: Hud = w.hud
+	var blank := Game.save_path; Game.save_path = "user://none.json"; h._show("title"); await tick(2)
+	var first: Button = h._menu.find_children("*", "Button", true, false)[0]
+	first.pressed.emit(); await tick(3); Game.save_path = blank
+	ok(h._screen == "create" and is_instance_valid(h._preview), "Begin opens the creation screen", h._screen)
+	ok(not w.get_tree().paused and h._menu.find_children("*", "LineEdit", true, false).size() == 1, "creation screen has a name field")
+	h._set_part("hair_col", 6); h._set_part("hair", 4); h._set_part("build", 1); h._set_part("outfit", 2); await tick(2)
+	var c := Palette.color(Pal.i("mc_hair1")); var want := Color(Avatar.HAIR[6])
+	ok(absf(c.r - want.r) + absf(c.g - want.g) + absf(c.b - want.b) < .02, "hair colour reaches the palette", c)
+	ok(h._preview.hair.mesh.resource_path.ends_with("mc_hair_4.res") and h._preview.mesh.mesh.resource_path.ends_with("mc_body_b.res"), "preview swaps hairstyle and build")
+	h._draft.name = "  Aria  "; h._create_done(); await tick(5)
+	ok(w.playing and h._screen == "play" and Game.avatar.name == "Aria" and Game.avatar.hair == 4 and Game.avatar.outfit == 2, "journey starts with the chosen hero", Game.avatar)
+	ok(pl._puppets[0].hair.mesh.resource_path.ends_with("mc_hair_4.res") and Heroes.label(pl.party[0].def) == "Aria", "the hero in the world matches")
+	var safe := Avatar.clean({hair = 99, skin = -4, name = "   ", build = "x", eyes = 2.0})
+	ok(safe.hair == Avatar.HAIRS.size() - 1 and safe.skin == 0 and safe.name == "Rook" and safe.build == 0 and safe.eyes == 2, "odd saved values are made safe", safe)
+	ok(Avatar.clean(null) == Avatar.default(), "a save without a hero gets the default one")
+	h._show("create"); await tick(2); h._set_part("skin", 5); h.back(); await tick(2)
+	ok(h._screen == "title" and Game.avatar.skin != 5, "Back leaves the hero unchanged"); h._show("play")
+
 func t_save() -> void:
-	await go(Vector2(28, 30)); pl.heal_all(); w.shards[3].taken = true; w.camps[1].cleared = true; pl.level = 4; pl.xp = 12; await tick(40); Palette.hour = 15.5; w.save()
+	await go(Vector2(28, 30)); pl.heal_all(); w.shards[3].taken = true; w.camps[1].cleared = true; pl.level = 4; pl.xp = 12; await tick(40); Palette.hour = 15.5; Game.avatar = Avatar.clean({name = "Mira", hair = 3, eyes = 5}); w.save(); Game.avatar = Avatar.default()
 	w.queue_free(); await tick(3)
 	w = load("res://scenes/main.tscn").instantiate(); w.autopilot = true; add_child(w); pl = w.player; await tick(3)
 	ok(Game.has_save(), "save exists"); w.start(false); w.hud._show("play"); await tick(20)
 	ok(pl.level == 4 and pl.xp == 12 and w.shards[3].taken and w.camps[1].cleared, "progress restored")
+	ok(Game.avatar.name == "Mira" and Game.avatar.hair == 3 and Game.avatar.eyes == 5 and pl._puppets[0].hair.mesh.resource_path.ends_with("mc_hair_3.res"), "the hero's look is restored", Game.avatar)
 	ok(Vector2(pl.global_position.x, pl.global_position.z).distance_to(Vector2(28, 30)) < 2, "position restored", pl.global_position)
 	var f := FileAccess.open(Game.save_path, FileAccess.WRITE); f.store_string("{broken"); f.close()
 	ok(Game.read_save().is_empty(), "a damaged save is ignored")
